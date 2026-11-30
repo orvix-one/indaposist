@@ -6,8 +6,9 @@ import { useState } from "react";
 import { useSuppliers, useTickets } from "@/modules/intake";
 import { paymentMethodLabels, usePayments } from "@/modules/purchasing";
 import type { Currency } from "@/shared/money";
-import { Input, SegmentedControl, Select, ToolbarGroup } from "@/shared/ui";
+import { SegmentedControl, Select, ToolbarGroup } from "@/shared/ui";
 import { inRange, reportFileName, sumByCurrency, type Column, type TotalLine } from "../domain/report";
+import { CurrencySelect, DateRange } from "./report-filters";
 import { ReportView } from "./report-view";
 import styles from "./reports.module.css";
 
@@ -138,15 +139,8 @@ export function PaymentsReport() {
                   </option>
                 ))}
             </Select>
-            <Select controlSize="sm" className={styles.filterSelect} aria-label="Moneda del pago" value={currency} onChange={(event) => setCurrency(event.target.value as Currency | "")}>
-              <option value="">Todas las monedas</option>
-              <option value="BOB">Bolivianos</option>
-              <option value="USD">Dólares</option>
-            </Select>
-            <span className={styles.dateRange}>
-              <Input controlSize="sm" type="date" className={styles.dateInput} aria-label="Desde" value={from} onChange={(event) => setFrom(event.target.value)} />a
-              <Input controlSize="sm" type="date" className={styles.dateInput} aria-label="Hasta" value={to} onChange={(event) => setTo(event.target.value)} />
-            </span>
+            <CurrencySelect value={currency} onChange={setCurrency} />
+            <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />
           </ToolbarGroup>
           <SegmentedControl
             name="payments-state"
