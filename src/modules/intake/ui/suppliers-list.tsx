@@ -26,8 +26,11 @@ import {
   Tr,
   buttonClass,
 } from "@/shared/ui";
-import { matchesSupplier } from "../domain/supplier";
-import { RuaBadge } from "./supplier-form-page";
+import { useCatalogs } from "@/modules/catalogs";
+import { formatTonnes, supplierRauUsage, worstRauStatus, type SupplierRauUsage } from "../domain/rau";
+import { hasRau, matchesSupplier, type Supplier } from "../domain/supplier";
+import { useTickets } from "./intake-store";
+import { RauBadge, RauStatusBadge } from "./rau";
 import { useSuppliers } from "./suppliers-store";
 import styles from "./intake.module.css";
 
@@ -39,6 +42,8 @@ type StatusFilter = "active" | "inactive" | "all";
 export function SuppliersList() {
   const router = useRouter();
   const { suppliers, loading } = useSuppliers();
+  const tickets = useTickets();
+  const { currentCampaignId } = useCatalogs();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("active");
   const [page, setPage] = useState(0);
@@ -49,6 +54,12 @@ export function SuppliersList() {
       .filter((row) => matchesSupplier(row, query))
       .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
   }, [suppliers, query, filter]);
+
+  // Consumo del límite de los RAU en la campaña actual.
+  const usageBySupplier = useMemo(
+    () => new Map(suppliers.filter(hasRau).map((row) => [row.id, supplierRauUsage(row, tickets, currentCampaignId)])),
+    [suppliers, tickets, currentCampaignId],
+  );
 
   const activeCount = suppliers.filter((row) => row.active).length;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -75,7 +86,7 @@ export function SuppliersList() {
           <ToolbarGroup>
             <SearchInput
               controlSize="sm"
-              placeholder="Nombre, NIT, CI o RUA"
+              placeholder="Nombre, NIT, CI o RAU"
               aria-label="Buscar proveedores"
               value={query}
               onChange={(event) => {
@@ -122,7 +133,7 @@ export function SuppliersList() {
                   <Th>NIT / CI</Th>
                   <Th>Procedencia</Th>
                   <Th>Teléfono</Th>
-                  <Th>RUA</Th>
+                  <Th>RAU</Th>
                   <Th>Estado</Th>
                 </tr>
               </THead>
@@ -141,7 +152,9 @@ export function SuppliersList() {
                       </Td>
                       <Td muted>{row.origin || "—"}</Td>
                       <Td muted>{row.phone || "—"}</Td>
-                      <Td>{row.rua ? <CellStack primary={<RuaBadge rua={row.rua} />} secondary={row.rua} /> : <RuaBadge rua="" />}</Td>
+                      <Td>
+                        <RauCell supplier={row} usage={usageBySupplier.get(row.id)} />
+                      </Td>
                       <Td>
                         <Badge tone={row.active ? "success" : "neutral"} dot>
                           {row.active ? "Activo" : "Inactivo"}
@@ -163,5 +176,17 @@ export function SuppliersList() {
         )}
       </Card>
     </>
+  );
+}
+
+function RauCell({ supplier, usage }: { supplier: Supplier; usage?: SupplierRauUsage }) {
+  if (!usage) return <RauBadge supplier={supplier} />;
+  const status = worstRauStatus(usage);
+  const total = usage.total;
+  return (
+    <CellStack
+      primary={status === "exceeded" || status === "near" ? <RauStatusBadge status={status} /> : <RauBadge supplier={supplier} />}
+      secondary={total.limitGrams === null ? supplier.raus.map((rau) => rau.number).join(", ") : `${formatTonnes(total.usedGrams)} de ${formatTonnes(total.limitGrams)}`}
+    />
   );
 }

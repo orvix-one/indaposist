@@ -148,8 +148,8 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
             <dd>{supplier.taxId}</dd>
           </div>
           <div>
-            <dt>RUA</dt>
-            <dd>{supplier.rua || "No registrado"}</dd>
+            <dt>RAU</dt>
+            <dd>{supplier.raus.length > 0 ? supplier.raus.map((rau) => `${rau.number}${rau.hectares ? ` (${rau.hectares} ha)` : ""}`).join("; ") : "No registrado"}</dd>
           </div>
           <div>
             <dt>Procedencia</dt>

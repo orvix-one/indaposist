@@ -51,6 +51,7 @@ const scalarLabels: Record<string, string> = {
   weighedAt: "Fecha y hora de pesaje",
   owner: "Propietario",
   supplierId: "Proveedor",
+  rauId: "RAU",
   origin: "Procedencia",
   driver: "Conductor",
   driverId: "CI del conductor",

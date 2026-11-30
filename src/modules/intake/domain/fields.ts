@@ -14,6 +14,7 @@ export function emptyFields(): TicketFields {
     weighedAt: "",
     owner: "",
     supplierId: "",
+    rauId: "",
     origin: "",
     driver: "",
     driverId: "",

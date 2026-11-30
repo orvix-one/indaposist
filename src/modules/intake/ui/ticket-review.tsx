@@ -44,9 +44,10 @@ import {
   type WeightCheck,
 } from "../domain/rules";
 import { QUANTITY_UNITS, type Currency, type FieldPath, type QuantityUnit, type Ticket, type TicketFields } from "../domain/types";
-import { EMPTY_SUPPLIER, matchesSupplier, type SupplierField, type SupplierInput } from "../domain/supplier";
-import { RuaBadge } from "./supplier-form-page";
-import { useIntake } from "./intake-store";
+import { RAU_TONNES_PER_HECTARE, formatHectares, formatTonnes, supplierRauUsage, ticketRauId } from "../domain/rau";
+import { EMPTY_SUPPLIER, hasRau, matchesSupplier, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
+import { RauBadge } from "./rau";
+import { useIntake, useTickets } from "./intake-store";
 import { fieldId, fieldLabel, formatBusinessDate, formatKgExact, formatKgRaw, ticketStatusMeta } from "./labels";
 import { QualityTable } from "./quality-table";
 import { ReviewField, ReviewProvider, type ReviewContextValue } from "./review-context";
@@ -140,7 +141,7 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
       suppliers: selectableOptions(
         suppliers.filter((row) => row.id === fields.supplierId || matchesSupplier(row, supplierQuery)),
         fields.supplierId,
-        (row) => [row.name, row.taxId, row.rua].filter(Boolean).join(" · "),
+        (row) => [row.name, row.taxId, ...row.raus.map((rau) => rau.number)].filter(Boolean).join(" · "),
       ),
     }),
     [issuers, sites, campaigns, products, suppliers, supplierQuery, fields.issuerId, fields.siteId, fields.campaignId, fields.productId, fields.supplierId],
@@ -312,6 +313,8 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
             </Alert>
           )}
 
+          {supplier && ticket.status !== "rejected" && <RauLimitAlert supplier={supplier} ticket={ticket} fields={fields} />}
+
           <fieldset className={styles.formFieldset} disabled={!editable}>
             <Card>
               <CardHeader title="Identificación" description="Datos impresos en la cabecera de la boleta." />
@@ -341,7 +344,7 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
                     <Field label="Buscar proveedor" htmlFor="supplier-search" optional className={formLayout.span2}>
                       <SearchInput
                         id="supplier-search"
-                        placeholder="Nombre, NIT, CI o RUA"
+                        placeholder="Nombre, NIT, CI o RAU"
                         value={supplierQuery}
                         onChange={(event) => setSupplierQuery(event.target.value)}
                       />
@@ -354,8 +357,12 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
                     hint={
                       supplier ? (
                         <span className={styles.supplierHint}>
-                          <RuaBadge rua={supplier.rua} />
-                          {supplier.rua || "El proveedor no tiene RUA registrado."}
+                          <RauBadge supplier={supplier} />
+                          {!hasRau(supplier)
+                            ? "El proveedor no tiene RAU registrado."
+                            : supplier.raus.length === 1
+                              ? rauName(supplier.raus[0])
+                              : "Indica abajo de qué propiedad viene la carga."}
                         </span>
                       ) : editable ? (
                         <span className={styles.supplierHint}>
@@ -367,6 +374,15 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
                       ) : undefined
                     }
                   />
+                  {supplier && supplier.raus.length > 1 && (
+                    <ReviewField
+                      path="rauId"
+                      optional
+                      className={formLayout.span2}
+                      options={supplier.raus.map((rau) => ({ id: rau.id, name: rauName(rau) }))}
+                      hint="El RAU de la propiedad de donde viene la carga. Cuenta contra su límite."
+                    />
+                  )}
                   <ReviewField path="owner" optional hint="Titular impreso en la boleta, si difiere del proveedor." />
                   <ReviewField path="origin" optional />
                   <ReviewField path="driver" optional />
@@ -560,6 +576,35 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
   );
 }
 
+function rauName(rau: Supplier["raus"][number]): string {
+  return [rau.number, rau.property].filter(Boolean).join(" · ");
+}
+
+/** Aviso cuando la boleta, sumada a las compras de la campaña, deja el RAU cerca o por encima de su límite (IND-02.16). */
+function RauLimitAlert({ supplier, ticket, fields }: { supplier: Supplier; ticket: Ticket; fields: TicketFields }) {
+  const tickets = useTickets();
+  const { campaigns, products } = useCatalogs();
+  if (!hasRau(supplier) || !fields.campaignId) return null;
+  const usage = supplierRauUsage(supplier, tickets, fields.campaignId, { id: ticket.id, status: ticket.status, fields });
+  const rauId = ticketRauId(fields, supplier.raus);
+  const rau = supplier.raus.find((row) => row.id === rauId);
+  const row = rau ? usage.raus.find((item) => item.rauId === rau.id)! : usage.total;
+  if (row.limitGrams === null || (row.status !== "exceeded" && row.status !== "near")) return null;
+  const campaign = campaigns.find((item) => item.id === fields.campaignId);
+  const campaignName = campaign ? campaignLabel(campaign, products) : "la campaña";
+  const subject = rau ? `el ${/^\s*RAU\b/i.test(rau.number) ? "" : "RAU "}${rauName(rau)} (${formatHectares(rau.hectares)})` : `los ${supplier.raus.length} RAU del proveedor`;
+  const used = `Con esta boleta, ${subject} suma ${formatTonnes(row.usedGrams)} de ${formatTonnes(row.limitGrams)} permitidas en ${campaignName} (${RAU_TONNES_PER_HECTARE} t/ha).`;
+  return row.status === "exceeded" ? (
+    <Alert tone="danger" title="Supera el límite del RAU">
+      {used} Exceso: {formatTonnes(row.usedGrams - row.limitGrams)}.
+    </Alert>
+  ) : (
+    <Alert tone="warning" title="Cerca del límite del RAU">
+      {used} Quedan {formatTonnes(row.limitGrams - row.usedGrams)}.
+    </Alert>
+  );
+}
+
 function CreateSupplierDialog({
   initial,
   onClose,
@@ -571,7 +616,7 @@ function CreateSupplierDialog({
 }) {
   const { save } = useSuppliers();
   const [values, setValues] = useState(initial);
-  const [errors, setErrors] = useState<Partial<Record<SupplierField, string>>>({});
+  const [errors, setErrors] = useState<SupplierErrors>({});
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
