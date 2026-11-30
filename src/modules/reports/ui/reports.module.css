@@ -258,3 +258,56 @@
 .dateInput {
   width: 140px;
 }
+
+/* Resumen del inicio (IND-00.10). */
+.homeGrid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.attentionList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attentionItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.attentionItem:hover {
+  background: var(--color-hover);
+}
+
+.attentionIcon {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+.attentionIcon[data-tone="danger"] {
+  color: var(--color-danger-fg);
+}
+
+.attentionIcon[data-tone="warning"] {
+  color: var(--color-warning-fg);
+}
+
+.attentionIcon svg,
+.attentionArrow {
+  width: 16px;
+  height: 16px;
+}
+
+.attentionArrow {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+}

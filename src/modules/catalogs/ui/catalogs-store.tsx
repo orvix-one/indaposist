@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { todayInLaPaz } from "@/shared/dates";
+import { restoredSlice, saveSlice } from "@/shared/persistence";
 import type { Repository } from "../domain/repository";
 import { campaignsUsingProduct, defaultCampaignId, issuersInUnit, validateCampaign, validateNamed } from "../domain/rules";
 import type {
@@ -44,12 +45,14 @@ const KINDS: CatalogKind[] = ["products", "sites", "issuers", "units", "campaign
 const EMPTY: Lists = { products: [], sites: [], issuers: [], units: [], campaigns: [] };
 
 function createRepos(): Repos {
+  // En la etapa de prueba arranca con lo guardado en este navegador, si hay.
+  const saved = restoredSlice<Lists>("catalogs");
   return {
-    products: createMemoryRepository(seedProducts, { prefix: "prd" }),
-    sites: createMemoryRepository(seedSites, { prefix: "site" }),
-    issuers: createMemoryRepository(seedIssuers, { prefix: "iss" }),
-    units: createMemoryRepository(seedUnits, { prefix: "unit" }),
-    campaigns: createMemoryRepository(seedCampaigns, { prefix: "cmp" }),
+    products: createMemoryRepository(saved?.products ?? seedProducts, { prefix: "prd" }),
+    sites: createMemoryRepository(saved?.sites ?? seedSites, { prefix: "site" }),
+    issuers: createMemoryRepository(saved?.issuers ?? seedIssuers, { prefix: "iss" }),
+    units: createMemoryRepository(saved?.units ?? seedUnits, { prefix: "unit" }),
+    campaigns: createMemoryRepository(saved?.campaigns ?? seedCampaigns, { prefix: "cmp" }),
   };
 }
 
@@ -86,6 +89,10 @@ export function CatalogsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     Promise.all(KINDS.map(refresh)).then(() => setLoading(false));
   }, [refresh]);
+
+  useEffect(() => {
+    if (!loading) saveSlice("catalogs", lists);
+  }, [lists, loading]);
 
   const saveNamed = useCallback<CatalogsContextValue["saveNamed"]>(
     async (kind, input, id) => {

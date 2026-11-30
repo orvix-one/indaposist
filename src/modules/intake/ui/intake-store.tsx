@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { currentUser } from "@/modules/access";
 import { useCatalogs, type CatalogKind } from "@/modules/catalogs";
 import { sha256Hex } from "@/shared/files";
+import { restoredSlice, saveSlice } from "@/shared/persistence";
 import { stackPageImages, toPageImages } from "@/shared/document-pages";
 import { emptyFields } from "../domain/fields";
 import { canMergeWithPrevious, fileHashOf, pagesLabel } from "../domain/pages";
@@ -61,8 +62,21 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+/** Lo guardado en este navegador o los datos de ejemplo. Un documento que se procesaba al recargar queda para reintentar. */
 function initialState(): State {
-  return seedState();
+  const saved = restoredSlice<State>("intake");
+  if (!saved) return seedState();
+  const interrupted = (status: IntakeDocument["status"]) => status === "uploaded" || status === "processing";
+  return {
+    ...saved,
+    documents: saved.documents.map((doc) => (interrupted(doc.status) ? { ...doc, status: "failed", error: "Se interrumpió al recargar la página. Reintenta." } : doc)),
+  };
+}
+
+/** Siguiente número de boleta: continúa después del mayor ya usado. */
+function nextSequence(tickets: Ticket[]): number {
+  const used = tickets.map((ticket) => Number(/(\d+)$/.exec(ticket.code)?.[1] ?? 0));
+  return Math.max(4820, ...used) + 1;
 }
 
 function uid(prefix: string) {
@@ -94,7 +108,7 @@ const IntakeContext = createContext<IntakeContextValue | null>(null);
 export function IntakeProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const stateRef = useRef(state);
-  const sequenceRef = useRef(4821);
+  const sequenceRef = useRef(nextSequence(state.tickets));
   // Boletas creadas que todavía no llegaron a stateRef: evita que dos páginas procesadas a la vez no se detecten como duplicadas.
   const pendingTicketsRef = useRef<Ticket[]>([]);
   const queueRef = useRef<{ doc: IntakeDocument; attempt: number }[]>([]);
@@ -127,6 +141,10 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
     () => registerSupplierCheck((id) => stateRef.current.tickets.some((ticket) => ticket.fields.supplierId === id)),
     [registerSupplierCheck],
   );
+
+  useEffect(() => {
+    saveSlice("intake", state);
+  }, [state]);
 
   useEffect(() => {
     stateRef.current = state;

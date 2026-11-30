@@ -21,6 +21,7 @@ import {
   type ReversalValidation,
 } from "../domain/payments";
 import { todayInLaPaz } from "@/shared/dates";
+import { restoredSlice, saveSlice } from "@/shared/persistence";
 import { divideRounded, parseScaled } from "@/shared/money";
 import type { AdjustmentInput, ClosingInput, LoadAdjustment, Obligation, PayableTicket, Payment, PaymentInput, PriceClosing, ReversalInput } from "../domain/types";
 import { seedPayments } from "../mock/seed";
@@ -85,9 +86,11 @@ function payableWithTerms(ticket: Ticket, issuers: Issuer[], closings: PriceClos
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   const tickets = useTickets();
   const { issuers } = useCatalogs();
-  const [payments, setPayments] = useState<Payment[]>(() => seedPayments(tickets));
-  const [adjustments, setAdjustments] = useState<LoadAdjustment[]>([]);
-  const [closings, setClosings] = useState<PriceClosing[]>([]);
+  // En la etapa de prueba arranca con lo guardado en este navegador, si hay.
+  const [saved] = useState(() => restoredSlice<{ payments: Payment[]; adjustments: LoadAdjustment[]; closings: PriceClosing[] }>("purchasing"));
+  const [payments, setPayments] = useState<Payment[]>(() => saved?.payments ?? seedPayments(tickets));
+  const [adjustments, setAdjustments] = useState<LoadAdjustment[]>(() => saved?.adjustments ?? []);
+  const [closings, setClosings] = useState<PriceClosing[]>(() => saved?.closings ?? []);
   const closingsRef = useRef(closings);
   const paymentsRef = useRef(payments);
   const adjustmentsRef = useRef(adjustments);
@@ -97,6 +100,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     paymentsRef.current = payments;
   }, [payments]);
+
+  useEffect(() => {
+    saveSlice("purchasing", { payments, adjustments, closings });
+  }, [payments, adjustments, closings]);
 
   useEffect(() => {
     ticketsRef.current = tickets;

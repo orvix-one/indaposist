@@ -2,9 +2,10 @@
 
 /* Ventas en memoria mientras no hay persistencia. Se reinician al recargar, igual que las boletas y los pagos. */
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentUser } from "@/modules/access";
 import { todayInLaPaz } from "@/shared/dates";
+import { restoredSlice, saveSlice } from "@/shared/persistence";
 import { cleanCustomer, validateCustomer, type Customer, type CustomerErrors, type CustomerInput } from "../domain/customer";
 import {
   collectedByDispatch,
@@ -72,9 +73,11 @@ function receivablesOf(dispatches: Dispatch[], collections: Collection[]): Recei
 }
 
 export function SalesProvider({ children }: { children: ReactNode }) {
-  const [customers, setCustomers] = useState<Customer[]>(seedCustomers);
-  const [dispatches, setDispatches] = useState<Dispatch[]>(seedDispatches);
-  const [collections, setCollections] = useState<Collection[]>(seedCollections);
+  // En la etapa de prueba arranca con lo guardado en este navegador, si hay.
+  const [saved] = useState(() => restoredSlice<{ customers: Customer[]; dispatches: Dispatch[]; collections: Collection[] }>("sales"));
+  const [customers, setCustomers] = useState<Customer[]>(() => saved?.customers ?? seedCustomers);
+  const [dispatches, setDispatches] = useState<Dispatch[]>(() => saved?.dispatches ?? seedDispatches);
+  const [collections, setCollections] = useState<Collection[]>(() => saved?.collections ?? seedCollections);
   const customersRef = useRef(customers);
   const dispatchesRef = useRef(dispatches);
   const collectionsRef = useRef(collections);
@@ -159,6 +162,10 @@ export function SalesProvider({ children }: { children: ReactNode }) {
     commitDispatches(dispatchesRef.current.filter((row) => row.id !== id));
     return true;
   }, []);
+
+  useEffect(() => {
+    saveSlice("sales", { customers, dispatches, collections });
+  }, [customers, dispatches, collections]);
 
   const receivables = useMemo(() => receivablesOf(dispatches, collections), [dispatches, collections]);
 
