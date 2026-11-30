@@ -138,5 +138,7 @@ Reglas provisionales de los reportes, definidas por Orvix el 30 de noviembre de 
 - Los importes se suman por moneda, sin conversión. Los números se exportan como números (importes con 2 decimales, pesos con 3 y tipo de cambio con 4) y las fechas como texto AAAA-MM-DD.
 - **Compras:** boletas aprobadas, o todas las recibidas, filtrables por campaña, unidad de negocio, proveedor y rango de fechas de pesaje o de llegada a oficina. Muestra pesos, carga, precio vigente, importe (marcado si es estimado), pagado, saldo y estado de pago. Solo las aprobadas tienen obligación y suman en los totales.
 - **Pagos:** comprobantes por fecha de pago, filtrables por proveedor, moneda y estado, con boletas, concepto, método, banco, cuenta, responsable, importe, tipo de cambio, lo aplicado, glosa y reversión. Los revertidos se listan pero no suman.
+- **Despachos:** por cliente, moneda, rango de fechas de despacho y alcance (confirmados, por cobrar, cobrados o con borradores), con importe, cobrado, saldo y estado. Los borradores se listan pero no suman.
+- **Cobros:** por cliente, moneda, rango de fechas de cobro y estado, con método, banco, comprobante, despachos aplicados y anulación. Los anulados se listan pero no suman.
 
 **Aceptación**. Un reporte filtrado reconcilia con sus registros operativos, muestra qué saldos son estimados o exigibles, diferencia monedas y conserva en la exportación el mismo ámbito de datos que en pantalla.
