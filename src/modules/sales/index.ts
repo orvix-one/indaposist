@@ -6,3 +6,8 @@ export { DispatchesList } from "./ui/dispatches-list";
 export { CustomerDispatches, DispatchPage } from "./ui/dispatch-page";
 export { CollectionsList } from "./ui/collections-list";
 export { CollectionDetail, CollectionForm } from "./ui/collection-pages";
+export type { Dispatch } from "./domain/dispatch";
+export type { Collection } from "./domain/collection";
+export { dispatchTotals } from "./domain/dispatch";
+export { isAnnulled } from "./domain/collection";
+export { collectionMethodLabels, dispatchTitle, receivableStatusMeta } from "./ui/labels";

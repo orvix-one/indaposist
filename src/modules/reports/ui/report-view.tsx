@@ -12,6 +12,8 @@ import styles from "./reports.module.css";
 export const REPORT_TABS = [
   { href: "/reportes/compras", label: "Compras" },
   { href: "/reportes/pagos", label: "Pagos" },
+  { href: "/reportes/despachos", label: "Despachos" },
+  { href: "/reportes/cobros", label: "Cobros" },
 ];
 
 function download(bytes: Uint8Array, fileName: string) {
