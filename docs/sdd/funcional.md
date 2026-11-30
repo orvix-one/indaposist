@@ -118,6 +118,14 @@ Cliente y proveedor son registros comerciales independientes. El cliente registr
 
 Se registra el comprobante de un abono y se previsualiza su distribución a los despachos pendientes del cliente, empezando por el de mayor antigüedad. La fecha que ordena el FIFO, el desempate y el tratamiento de excedentes se validan con Administración. La confirmación recalcula la distribución con saldos vigentes. Si la vista previa quedó desactualizada, se devuelve la nueva distribución para revisión. El historial conserva cobros, aplicaciones y anulaciones.
 
+Reglas provisionales de D06, definidas por Orvix el 30 de noviembre de 2026 y a validar con Administración:
+
+- Un cobro registra cliente, fecha (no futura), importe, moneda, método (transferencia, QR, cheque, depósito, efectivo u otro) y comprobante adjunto. El banco y el número de comprobante son opcionales.
+- El FIFO ordena los despachos pendientes por fecha del despacho y, a igual fecha, por número de documento.
+- Un cobro solo se aplica a despachos de su misma moneda, sin conversión.
+- No se acepta un cobro mayor que el saldo pendiente del cliente en esa moneda: no hay saldo a favor hasta que Administración lo defina.
+- Anular un cobro exige fecha y motivo. El cobro queda en el historial como anulado y sus aplicaciones dejan de contar, así que los despachos recuperan su saldo.
+
 **Aceptación**. Con saldos de Bs 5.000, Bs 12.000 y Bs 6.500 en orden de antigüedad, un abono de Bs 10.000 aplica Bs 5.000 a cada uno de los dos primeros y deja Bs 13.500 pendientes. El ejemplo reproduce el relevamiento histórico. Se validará con un caso operativo de INDAPO.
 
 ## IND-06 Reportes
