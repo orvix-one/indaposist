@@ -66,10 +66,14 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
 
   const summary = useMemo(() => summarizeHistory(included.map((item) => item.history)), [included]);
   const includedIds = new Set(included.map((item) => item.ticket.id));
-  const ownPayments = payments.filter((payment) => includedIds.has(payment.ticketId)).sort((a, b) => a.paidOn.localeCompare(b.paidOn));
+  const ownPayments = payments
+    .filter((payment) => payment.allocations.some((allocation) => includedIds.has(allocation.ticketId)))
+    .sort((a, b) => a.paidOn.localeCompare(b.paidOn));
+  // Lo aplicado a las boletas del reporte: un comprobante puede cubrir boletas fuera del filtro.
+  const appliedInReport = (payment: (typeof payments)[number]) =>
+    payment.allocations.filter((allocation) => includedIds.has(allocation.ticketId)).reduce((sum, allocation) => sum + allocation.appliedCents, 0n);
   const pendingReview = tickets.filter((ticket) => ticket.fields.supplierId === supplierId && ticket.status === "in_review").length;
   const codeOf = (ticketId: string) => tickets.find((ticket) => ticket.id === ticketId)?.code ?? ticketId;
-  const currencyOf = (ticketId: string) => own.find((item) => item.ticket.id === ticketId)?.history.currency ?? "BOB";
   const unitName = (id: string) => units.find((unit) => unit.id === id)?.name ?? "Sin unidad";
   const campaign = campaigns.find((row) => row.id === filter.campaignId);
   const period = [campaign ? campaignLabel(campaign, products) : "Todas las campañas", filter.from || filter.to ? `pesaje ${filter.from ? `desde ${formatBusinessDate(filter.from)}` : ""} ${filter.to ? `hasta ${formatBusinessDate(filter.to)}` : ""}`.trim() : ""]
@@ -286,7 +290,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                   <thead>
                     <tr>
                       <th>Fecha</th>
-                      <th>Boleta</th>
+                      <th>Boletas y glosa</th>
                       <th>Método</th>
                       <th className={styles.num}>Importe</th>
                       <th className={styles.num}>T. de cambio</th>
@@ -297,14 +301,20 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                     {ownPayments.map((payment) => (
                       <tr key={payment.id}>
                         <td>{formatBusinessDate(payment.paidOn)}</td>
-                        <td>{codeOf(payment.ticketId)}</td>
+                        <td>
+                          {payment.allocations
+                            .filter((allocation) => includedIds.has(allocation.ticketId))
+                            .map((allocation) => codeOf(allocation.ticketId))
+                            .join(", ")}
+                          <span className={styles.sub}>{payment.gloss}</span>
+                        </td>
                         <td>
                           {paymentMethodLabels[payment.method]}
                           <span className={styles.sub}>{payment.bank}</span>
                         </td>
                         <td className={styles.num}>{formatMoney(payment.amountCents, payment.currency)}</td>
                         <td className={styles.num}>{formatRate(payment.rate)}</td>
-                        <td className={styles.num}>{formatMoney(payment.appliedCents, currencyOf(payment.ticketId))}</td>
+                        <td className={styles.num}>{formatMoney(appliedInReport(payment), payment.ticketCurrency)}</td>
                       </tr>
                     ))}
                   </tbody>

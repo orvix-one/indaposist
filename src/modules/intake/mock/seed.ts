@@ -5,6 +5,7 @@ import { liquidQuantity } from "../domain/rules";
 import type { FieldPath, HistoryEntry, IntakeDocument, Ticket, TicketStatus } from "../domain/types";
 import { currentUser } from "@/modules/access";
 import { generateFields, generateSuggestions, misread } from "./generate";
+import { seedSuppliers } from "./supplier-seed";
 import { renderScanSvg } from "./scan";
 
 type SeedSpec = {
@@ -17,6 +18,9 @@ type SeedSpec = {
   misreadTare?: boolean;
   photocopy?: boolean;
   batch?: boolean;
+  /** Fija proveedor y acopio para armar casos de ejemplo, como dos boletas pagables con un mismo comprobante. */
+  supplierId?: string;
+  site?: "sj" | "cc";
 };
 
 const SPECS: SeedSpec[] = [
@@ -33,7 +37,7 @@ const SPECS: SeedSpec[] = [
   { seed: 111, status: "approved", weighedAt: "2026-11-23T08:55", office: "2026-11-23" },
   { seed: 112, status: "approved", weighedAt: "2026-11-22T13:18", office: "2026-11-23" },
   { seed: 113, status: "rejected", weighedAt: "2026-11-22T09:30", office: "2026-11-22" },
-  { seed: 114, status: "approved", weighedAt: "2026-11-21T12:06", office: "2026-11-22" },
+  { seed: 114, status: "approved", weighedAt: "2026-11-21T12:06", office: "2026-11-22", supplierId: "s8", site: "cc" },
 ];
 
 // Un único usuario resuelve las boletas mientras se valida la matriz de permisos (IND-01.03).
@@ -80,7 +84,13 @@ function history(spec: SeedSpec, code: string): HistoryEntry[] {
 
 function buildTicket(spec: SeedSpec, index: number): Ticket {
   const code = `BL-2026-${String(4820 - index).padStart(5, "0")}`;
-  const truth = generateFields(spec.seed, { weighedAt: spec.weighedAt });
+  const generated = generateFields(spec.seed, { weighedAt: spec.weighedAt });
+  const fixedSupplier = seedSuppliers.find((row) => row.id === spec.supplierId);
+  const truth = {
+    ...generated,
+    ...(fixedSupplier && { supplierId: fixedSupplier.id, owner: fixedSupplier.name }),
+    ...(spec.site && { issuerId: spec.site, siteId: spec.site }),
+  };
   const scan = renderScanSvg(truth, { tilt: index % 2 ? 0.6 : -0.5, copy: spec.photocopy });
   const isDraft = spec.status === "draft";
 

@@ -1,11 +1,29 @@
-/* Reglas de pagos por boleta (funcional.md § Pagos por boleta). Sin IO: el estado vive en el store en memoria. */
+/* Reglas de pagos (funcional.md § Pagos por boleta y § Un pago para varias boletas). Sin IO: el estado vive en el store en memoria. */
 
-import { RATE_DECIMALS, convertCents, formatMoney, parseScaled } from "../../../shared/money.ts";
-import { PAYMENT_METHODS, type Obligation, type PayableTicket, type Payment, type PaymentField, type PaymentInput } from "./types.ts";
+import { RATE_DECIMALS, convertCents, divideRounded, formatMoney, formatScaled, parseScaled, type Currency } from "../../../shared/money.ts";
+import {
+  PAYMENT_METHODS,
+  type Allocation,
+  type Obligation,
+  type PayableEntry,
+  type PayableTicket,
+  type Payment,
+  type PaymentField,
+  type PaymentInput,
+} from "./types.ts";
+
+/** Lo que un pago aplicó a una boleta (0 si no la cubre). */
+export function appliedTo(payment: Pick<Payment, "allocations">, ticketId: string): bigint {
+  return payment.allocations.filter((allocation) => allocation.ticketId === ticketId).reduce((sum, allocation) => sum + allocation.appliedCents, 0n);
+}
+
+export function coversTicket(payment: Pick<Payment, "allocations">, ticketId: string): boolean {
+  return payment.allocations.some((allocation) => allocation.ticketId === ticketId);
+}
 
 export function obligationFor(ticket: Pick<PayableTicket, "id" | "currency" | "amountCents">, payments: Payment[]): Obligation | null {
   if (ticket.amountCents === null) return null;
-  const paidCents = payments.filter((payment) => payment.ticketId === ticket.id).reduce((sum, payment) => sum + payment.appliedCents, 0n);
+  const paidCents = payments.reduce((sum, payment) => sum + appliedTo(payment, ticket.id), 0n);
   const balanceCents = ticket.amountCents - paidCents;
   return {
     ticketId: ticket.id,
@@ -25,16 +43,40 @@ export function paymentBlocker(ticket: PayableTicket, obligation: Obligation | n
   return null;
 }
 
-export type PaymentValidation =
-  | { ok: true; amountCents: bigint; rate: bigint; appliedCents: bigint }
-  | { ok: false; errors: Partial<Record<PaymentField | "form", string>> };
+/** Motivo por el que estas boletas no se pueden pagar con un mismo comprobante, o null si se puede. */
+export function batchBlocker(entries: PayableEntry[]): string | null {
+  if (entries.length === 0) return "Elige al menos una boleta.";
+  for (const { ticket, obligation } of entries) {
+    const blocker = paymentBlocker(ticket, obligation);
+    if (blocker) return entries.length === 1 ? blocker : `${ticket.label}: ${blocker}`;
+  }
+  const distinct = (pick: (ticket: PayableTicket) => string) => new Set(entries.map(({ ticket }) => pick(ticket))).size > 1;
+  if (distinct((ticket) => ticket.supplierId)) return "Las boletas son de proveedores distintos.";
+  if (distinct((ticket) => ticket.unitId)) return "Las boletas son de unidades de negocio distintas: págalas por separado.";
+  if (distinct((ticket) => ticket.currency)) return "Las boletas tienen monedas distintas: págalas por separado.";
+  return null;
+}
 
-/** Valida un pago contra el saldo vigente. `today` es la fecha de negocio (America/La_Paz) en AAAA-MM-DD. */
-export function validatePayment(input: PaymentInput, ticket: PayableTicket, obligation: Obligation | null, today: string): PaymentValidation {
-  const blocker = paymentBlocker(ticket, obligation);
-  if (blocker || !obligation) return { ok: false, errors: { form: blocker ?? "La boleta no admite pagos." } };
+/** Orden de reparto: llegada a oficina más antigua primero; a igual fecha, por identificador. */
+export function sortForAllocation<T extends PayableEntry>(entries: T[]): T[] {
+  return [...entries].sort((a, b) => a.ticket.arrivalDate.localeCompare(b.ticket.arrivalDate) || a.ticket.id.localeCompare(b.ticket.id));
+}
 
-  const errors: Partial<Record<PaymentField, string>> = {};
+/** Reparte un total de la boleta más antigua a la más nueva, saldando cada una antes de pasar a la siguiente. Incluye las boletas que reciben 0. */
+export function allocateOldestFirst(totalCents: bigint, entries: PayableEntry[]): Allocation[] {
+  let remaining = totalCents;
+  return sortForAllocation(entries).map(({ ticket, obligation }) => {
+    const balance = obligation?.balanceCents ?? 0n;
+    const appliedCents = remaining > balance ? balance : remaining > 0n ? remaining : 0n;
+    remaining -= appliedCents;
+    return { ticketId: ticket.id, appliedCents };
+  });
+}
+
+type FieldErrors = Partial<Record<PaymentField | "form", string>>;
+
+function checkFields(input: PaymentInput, today: string) {
+  const errors: FieldErrors = {};
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn)) errors.paidOn = "Indica la fecha del pago.";
   else if (input.paidOn > today) errors.paidOn = "La fecha no puede ser posterior a hoy.";
 
@@ -52,27 +94,105 @@ export function validatePayment(input: PaymentInput, ticket: PayableTicket, obli
   if (!input.bank.trim()) errors.bank = "Indica el banco.";
   if (!input.account.trim()) errors.account = "Indica la cuenta bancaria.";
   if (!input.responsible.trim()) errors.responsible = "Indica quién realizó el pago.";
+  if (!input.gloss.trim()) errors.gloss = "Indica la glosa para Contabilidad.";
   if (!input.receipt) errors.receipt = "Adjunta el comprobante.";
+  return { errors, amountCents, rate };
+}
+
+export type BatchValidation =
+  | { ok: true; amountCents: bigint; rate: bigint; appliedCents: bigint; allocations: Allocation[] }
+  | { ok: false; errors: FieldErrors; allocationErrors: Record<string, string> };
+
+/**
+ * Valida un comprobante que cubre una o varias boletas contra los saldos vigentes.
+ * Sin `manual`, reparte de la más antigua a la más nueva; con `manual`, usa los montos escritos por boleta (en la moneda de las boletas).
+ * `today` es la fecha de negocio (America/La_Paz) en AAAA-MM-DD.
+ */
+export function validateBatchPayment(input: PaymentInput, entries: PayableEntry[], today: string, manual?: Record<string, string>): BatchValidation {
+  const blocker = batchBlocker(entries);
+  if (blocker) return { ok: false, errors: { form: blocker }, allocationErrors: {} };
+
+  const { errors, amountCents, rate } = checkFields(input, today);
+  const allocationErrors: Record<string, string> = {};
+  const currency = entries[0].ticket.currency;
+  const balances = new Map(entries.map(({ ticket, obligation }) => [ticket.id, obligation?.balanceCents ?? 0n]));
+  const totalBalance = [...balances.values()].reduce((sum, value) => sum + value, 0n);
 
   let appliedCents = 0n;
+  let allocations: Allocation[] = [];
   if (amountCents && rate) {
-    appliedCents = convertCents(amountCents, input.currency, obligation.currency, rate);
-    if (appliedCents === 0n) errors.amount ??= "Convertido a la moneda de la boleta da cero.";
-    else if (appliedCents > obligation.balanceCents) {
-      errors.amount ??= `Supera el saldo pendiente de ${formatMoney(obligation.balanceCents, obligation.currency)}.`;
+    appliedCents = convertCents(amountCents, input.currency, currency, rate);
+    if (appliedCents === 0n) errors.amount ??= "Convertido a la moneda de las boletas da cero.";
+    else if (appliedCents > totalBalance) {
+      errors.amount ??= `Supera el saldo pendiente${entries.length > 1 ? " de las boletas elegidas" : ""}, de ${formatMoney(totalBalance, currency)}.`;
+    } else if (!manual) {
+      allocations = allocateOldestFirst(appliedCents, entries);
+    } else {
+      allocations = sortForAllocation(entries).map(({ ticket }) => {
+        const raw = manual[ticket.id] ?? "";
+        const value = raw.trim() === "" ? 0n : parseScaled(raw, 2);
+        if (value === null) {
+          allocationErrors[ticket.id] = "Número no válido (hasta 2 decimales).";
+          return { ticketId: ticket.id, appliedCents: 0n };
+        }
+        if (value > balances.get(ticket.id)!) allocationErrors[ticket.id] = `Supera su saldo de ${formatMoney(balances.get(ticket.id)!, currency)}.`;
+        return { ticketId: ticket.id, appliedCents: value };
+      });
+      const sum = allocations.reduce((total, allocation) => total + allocation.appliedCents, 0n);
+      if (Object.keys(allocationErrors).length === 0 && sum !== appliedCents) {
+        errors.form = `Los montos por boleta suman ${formatMoney(sum, currency)}; deben sumar ${formatMoney(appliedCents, currency)}, el importe convertido.`;
+      }
     }
   }
 
-  if (Object.keys(errors).length > 0 || amountCents === null || rate === null) return { ok: false, errors };
-  return { ok: true, amountCents, rate, appliedCents };
+  if (Object.keys(errors).length > 0 || Object.keys(allocationErrors).length > 0 || amountCents === null || rate === null) {
+    return { ok: false, errors, allocationErrors };
+  }
+  return { ok: true, amountCents, rate, appliedCents, allocations: allocations.filter((allocation) => allocation.appliedCents > 0n) };
 }
 
-/** Importe que aplicaría el pago a la boleta, para mostrarlo mientras se escribe. Null si faltan datos. */
-export function previewApplied(input: Pick<PaymentInput, "amount" | "currency" | "rate">, obligation: Obligation): bigint | null {
+export type PaymentValidation =
+  | { ok: true; amountCents: bigint; rate: bigint; appliedCents: bigint; allocations: Allocation[] }
+  | { ok: false; errors: FieldErrors };
+
+/** Valida un pago de una sola boleta: el mismo caso con una asignación. */
+export function validatePayment(input: PaymentInput, ticket: PayableTicket, obligation: Obligation | null, today: string): PaymentValidation {
+  const result = validateBatchPayment(input, [{ ticket, obligation }], today);
+  return result.ok ? result : { ok: false, errors: result.errors };
+}
+
+/** Importe que se aplicaría a las boletas, en su moneda, mientras se escribe. Null si faltan datos. */
+export function previewApplied(input: Pick<PaymentInput, "amount" | "currency" | "rate">, target: { currency: Currency }): bigint | null {
   const amountCents = parseScaled(input.amount, 2);
   const rate = parseScaled(input.rate, RATE_DECIMALS);
   if (!amountCents || !rate) return null;
-  return convertCents(amountCents, input.currency, obligation.currency, rate);
+  return convertCents(amountCents, input.currency, target.currency, rate);
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} y ${labels[labels.length - 1]}`;
+}
+
+/**
+ * Glosa propuesta para Contabilidad (provisional, D04): producto, boletas, unidad, toneladas y precio promedio.
+ * El precio promedio es la suma de los importes de las boletas dividida por sus toneladas.
+ */
+export function proposeGloss(options: { productName: string; unitName: string; tickets: Array<Pick<PayableTicket, "label" | "loadGrams" | "amountCents" | "currency">> }): string {
+  const { productName, unitName, tickets } = options;
+  const labels = tickets.map((ticket) => ticket.label);
+  const parts = [`Compra de ${productName || "grano"}`, `${labels.length === 1 ? "boleta" : "boletas"} ${joinLabels(labels)}`];
+  if (unitName) parts.push(unitName);
+  const complete = tickets.length > 0 && tickets.every((ticket) => ticket.loadGrams !== null && ticket.amountCents !== null);
+  if (complete) {
+    const grams = tickets.reduce((sum, ticket) => sum + ticket.loadGrams!, 0n);
+    const amount = tickets.reduce((sum, ticket) => sum + ticket.amountCents!, 0n);
+    if (grams > 0n) {
+      parts.push(`${formatScaled(grams, 6, 0)} t`);
+      parts.push(`precio promedio ${formatMoney(divideRounded(amount * 1_000_000n, grams), tickets[0].currency)}/t`);
+    }
+  }
+  return parts.join(", ");
 }
 
 /** Totales por moneda, sin mezclarlas. */
@@ -106,7 +226,7 @@ export function supplierAccount(supplierId: string, tickets: PayableTicket[], pa
     openCount: obligations.filter((item) => item.status !== "paid").length,
     paidCount: obligations.filter((item) => item.status === "paid").length,
     payments: payments
-      .filter((payment) => ids.has(payment.ticketId))
+      .filter((payment) => payment.allocations.some((allocation) => ids.has(allocation.ticketId)))
       .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.recordedAt.localeCompare(a.recordedAt)),
   };
 }

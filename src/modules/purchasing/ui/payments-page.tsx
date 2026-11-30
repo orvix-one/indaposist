@@ -1,6 +1,6 @@
 "use client";
 
-import { Wallet } from "lucide-react";
+import { Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -9,7 +9,10 @@ import { formatBusinessDate, useSuppliers } from "@/modules/intake";
 import { formatMoney } from "@/shared/money";
 import {
   Badge,
+  BulkAction,
+  BulkActionBar,
   Button,
+  Checkbox,
   Card,
   CellStack,
   EmptyState,
@@ -31,7 +34,7 @@ import {
   ToolbarSpacer,
   Tr,
 } from "@/shared/ui";
-import { totalsByCurrency } from "../domain/payments";
+import { batchBlocker, totalsByCurrency } from "../domain/payments";
 import type { Obligation } from "../domain/types";
 import { obligationStatusMeta } from "./labels";
 import { usePayments, type PayableRow } from "./payments-store";
@@ -53,6 +56,7 @@ export function PaymentsPage() {
   const [unitId, setUnitId] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const payable = useMemo(
     () => rows.filter((row): row is Row => row.payable.approved && row.obligation !== null),
@@ -61,7 +65,9 @@ export function PaymentsPage() {
 
   const lastPaidOn = useMemo(() => {
     const result = new Map<string, string>();
-    for (const payment of payments) if ((result.get(payment.ticketId) ?? "") < payment.paidOn) result.set(payment.ticketId, payment.paidOn);
+    for (const payment of payments) {
+      for (const { ticketId } of payment.allocations) if ((result.get(ticketId) ?? "") < payment.paidOn) result.set(ticketId, payment.paidOn);
+    }
     return result;
   }, [payments]);
 
@@ -89,6 +95,10 @@ export function PaymentsPage() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const selectedRows = payable.filter((row) => selected.includes(row.ticket.id));
+  const selectionBlocker = selectedRows.length > 0 ? batchBlocker(selectedRows.map((row) => ({ ticket: row.payable, obligation: row.obligation }))) : null;
+  const selectedBalance = selectedRows.reduce((sum, row) => sum + row.obligation.balanceCents, 0n);
+  const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   const supplierOptions = suppliers.filter((supplier) => payable.some((row) => row.ticket.fields.supplierId === supplier.id));
 
   const reset = <T,>(setter: (value: T) => void) => (value: T) => {
@@ -101,7 +111,7 @@ export function PaymentsPage() {
       <PageHeader
         breadcrumbs={[{ label: "Compras" }, { label: "Pagos" }]}
         title="Pagos"
-        description="Boletas aprobadas con su importe, lo pagado y el saldo. Los pagos se registran desde cada boleta."
+        description="Boletas aprobadas con su importe, lo pagado y el saldo. Marca varias del mismo proveedor y unidad para pagarlas con un solo comprobante."
       />
 
       <div className={styles.totals}>
@@ -174,6 +184,9 @@ export function PaymentsPage() {
           <Table>
             <THead>
               <tr>
+                <Th shrink>
+                  <span className="sr-only">Elegir para pagar</span>
+                </Th>
                 <Th>N° boleta</Th>
                 <Th>Proveedor</Th>
                 <Th>Unidad · emisor</Th>
@@ -191,7 +204,12 @@ export function PaymentsPage() {
                 const href = `/boletas/${ticket.id}`;
                 const last = lastPaidOn.get(ticket.id);
                 return (
-                  <Tr key={ticket.id} className={styles.clickableRow} onClick={() => router.push(href)}>
+                  <Tr key={ticket.id} className={styles.clickableRow} selected={selected.includes(ticket.id)} onClick={() => router.push(href)}>
+                    <Td shrink onClick={(event) => event.stopPropagation()}>
+                      {obligation.status !== "paid" && (
+                        <Checkbox aria-label={`Elegir ${ticket.code} para pagar`} checked={selected.includes(ticket.id)} onChange={() => toggle(ticket.id)} />
+                      )}
+                    </Td>
                     <Td>
                       <CellStack
                         primary={
@@ -236,6 +254,27 @@ export function PaymentsPage() {
           onNext={currentPage < pageCount - 1 ? () => setPage(currentPage + 1) : undefined}
         />
       </Card>
+
+      {selectedRows.length > 0 && (
+        <div className={styles.bulkDock}>
+          <BulkActionBar count={selectedRows.length}>
+            <span className={styles.bulkNote}>
+              {selectionBlocker ?? `Saldo ${formatMoney(selectedBalance, selectedRows[0].obligation.currency)}`}
+            </span>
+            <BulkAction
+              disabled={Boolean(selectionBlocker)}
+              onClick={() => router.push(`/pagos/registrar?boletas=${selectedRows.map((row) => row.ticket.id).join(",")}`)}
+            >
+              <Wallet aria-hidden />
+              Registrar un pago
+            </BulkAction>
+            <BulkAction onClick={() => setSelected([])}>
+              <X aria-hidden />
+              Quitar
+            </BulkAction>
+          </BulkActionBar>
+        </div>
+      )}
     </>
   );
 }

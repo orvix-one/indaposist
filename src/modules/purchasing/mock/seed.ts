@@ -1,8 +1,10 @@
 /* Pagos sintéticos sobre las boletas aprobadas de ejemplo: una pagada, una en dólares con dos pagos en bolivianos a tasas distintas, una con pago parcial y el resto sin pagos. Fechas fijas para que servidor y cliente rendericen igual. */
 
 import { currentUser } from "@/modules/access";
-import { ticketAmountCents, type Ticket } from "@/modules/intake";
+import { businessUnitIdFor, seedIssuers, seedProducts, seedUnits } from "@/modules/catalogs";
+import { ticketAmountCents, ticketLoadGrams, type Ticket } from "@/modules/intake";
 import { convertCents, divideRounded, formatMoney, formatRate, type Currency } from "@/shared/money";
+import { proposeGloss } from "../domain/payments";
 import type { Payment, PaymentMethod, Receipt } from "../domain/types";
 
 function receiptSvg(lines: string[]): string {
@@ -53,14 +55,21 @@ export function seedPayments(tickets: Ticket[]): Payment[] {
         sizeBytes: 42_000 + index * 517,
         synthetic: true,
       };
+      const gloss = proposeGloss({
+        productName: seedProducts.find((product) => product.id === ticket.fields.productId)?.name ?? "",
+        unitName: seedUnits.find((unit) => unit.id === businessUnitIdFor(ticket.fields.issuerId, seedIssuers))?.name ?? "",
+        tickets: [{ label: ticket.fields.scaleTicket || ticket.code, loadGrams: ticketLoadGrams(ticket.fields), amountCents: total, currency: ticket.fields.currency }],
+      });
       return {
         id: `pay-${ticket.id}-${index + 1}`,
-        ticketId: ticket.id,
         paidOn: spec.paidOn,
         amountCents,
         currency: spec.currency,
         rate: spec.rate,
+        ticketCurrency: ticket.fields.currency,
         appliedCents,
+        allocations: [{ ticketId: ticket.id, appliedCents }],
+        gloss,
         method: spec.method,
         bank: spec.bank,
         account: spec.account,

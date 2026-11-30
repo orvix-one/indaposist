@@ -1,7 +1,7 @@
 export type { Ticket, TicketStatus } from "./domain/types";
 export { IntakeOverview } from "./ui/intake-overview";
 export { IntakeProvider, useIntakeSummary, useTickets } from "./ui/intake-store";
-export { parseDecimal, ticketAmountCents } from "./domain/rules";
+export { parseDecimal, ticketAmountCents, ticketLoadGrams } from "./domain/rules";
 export { QUALITY_KEYS } from "./domain/types";
 export { formatBusinessDate, formatKg, qualityLabels, ticketStatusMeta } from "./ui/labels";
 export { TicketReview } from "./ui/ticket-review";
