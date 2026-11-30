@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { currentUser } from "@/modules/access";
 import { useCatalogs, type CatalogKind } from "@/modules/catalogs";
+import { sha256Hex } from "@/shared/files";
 import { stackPageImages, toPageImages } from "@/shared/document-pages";
 import { emptyFields } from "../domain/fields";
 import { canMergeWithPrevious, fileHashOf, pagesLabel } from "../domain/pages";
@@ -62,11 +63,6 @@ function reducer(state: State, action: Action): State {
 
 function initialState(): State {
   return seedState();
-}
-
-async function sha256(file: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function uid(prefix: string) {
@@ -241,7 +237,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
           rejected.push({ name: file.name, reason: "Supera los 20 MB." });
           continue;
         }
-        const hash = await sha256(file);
+        const hash = await sha256Hex(file);
         const base = { name: file.name, sha256: hash, attempts: 0, uploadedAt: new Date().toISOString() };
 
         if (known.has(hash)) {
@@ -272,7 +268,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
         }
         const documents: IntakeDocument[] = await Promise.all(
           pages.map(async (page, index) => {
-            const pageHash = await sha256(page);
+            const pageHash = await sha256Hex(page);
             const duplicateOf = knownPages.has(pageHash) ? knownPages.get(pageHash) : null;
             knownPages.set(pageHash, undefined);
             return {
@@ -343,7 +339,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
         kind: "image",
         url: URL.createObjectURL(image),
         sizeBytes: image.size,
-        sha256: await sha256(image),
+        sha256: await sha256Hex(image),
         status: "uploaded",
         attempts: 0,
         uploadedAt: new Date().toISOString(),

@@ -50,11 +50,7 @@ export const catalogLabels: Record<
 
 export const CATALOG_ORDER: CatalogKind[] = ["campaigns", "units", "sites", "issuers", "products"];
 
-export function formatDate(value: string): string {
-  if (!value) return "—";
-  const [year, month, day] = value.split("-");
-  return `${day}/${month}/${year}`;
-}
+export { formatDate } from "@/shared/dates";
 
 export function compareByName(a: { name: string }, b: { name: string }): number {
   return a.name.localeCompare(b.name, "es", { sensitivity: "base" });

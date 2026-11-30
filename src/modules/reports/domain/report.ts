@@ -5,11 +5,12 @@
  */
 
 // Rutas relativas con extensión: los tests de dominio corren con node --test, que no resuelve el alias @/.
+import { formatDate } from "../../../shared/dates.ts";
 import { formatScaled, type Currency } from "../../../shared/money.ts";
 import type { Cell, Sheet } from "../../../shared/xlsx/index.ts";
 
-/** money: centavos; weight: kg con 3 decimales (gramos); rate: Bs por USD con 4 decimales; count: entero. */
-export type ColumnKind = "text" | "money" | "weight" | "rate" | "count";
+/** money: centavos; weight: kg con 3 decimales (gramos); rate: Bs por USD con 4 decimales; count: entero; date: AAAA-MM-DD. */
+export type ColumnKind = "text" | "date" | "money" | "weight" | "rate" | "count";
 export type ReportValue = string | bigint | number | null;
 
 export type Column<R> = { key: string; label: string; kind: ColumnKind; width?: number; value: (row: R) => ReportValue };
@@ -21,17 +22,18 @@ const SCALE: Record<"money" | "weight" | "rate", number> = { money: 2, weight: 3
 /** Texto para la tabla en pantalla. */
 export function formatValue(kind: ColumnKind, value: ReportValue): string {
   if (value === null || value === "") return "—";
+  if (kind === "date") return formatDate(String(value));
   if (typeof value === "string") return value;
   if (kind === "money" || kind === "rate") return formatScaled(BigInt(value), SCALE[kind]);
   if (kind === "weight") return formatScaled(BigInt(value), SCALE.weight, 0);
   return String(value);
 }
 
-/** Celda para la hoja: números como números, con su formato. */
+/** Celda para la hoja: números como números, con su formato; fechas como texto AAAA-MM-DD, que Excel ordena bien. */
 export function exportCell(kind: ColumnKind, value: ReportValue): Cell {
   if (value === null || value === "") return null;
   if (typeof value === "string") return value;
-  if (kind === "text") return String(value);
+  if (kind === "text" || kind === "date") return String(value);
   if (kind === "count") return { value: Number(value), format: "integer" };
   const number = Number(value) / 10 ** SCALE[kind];
   return { value: number, format: kind === "money" ? "money" : kind === "weight" ? "decimal3" : "rate" };

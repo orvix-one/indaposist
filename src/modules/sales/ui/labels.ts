@@ -17,13 +17,7 @@ export function dispatchStatusMeta(dispatch: Dispatch, receivable: Receivable | 
   return receivableStatusMeta[receivable.status];
 }
 
-const dateFormat = new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/La_Paz" });
-
-export function formatDate(value: string): string {
-  if (!value) return "—";
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  return dateFormat.format(new Date(Date.UTC(year, month - 1, day, 12)));
-}
+export { formatDate } from "@/shared/dates";
 
 /** Peso en toneladas con hasta 3 decimales, a partir de gramos. */
 export function formatTonnes(grams: bigint): string {

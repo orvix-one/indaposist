@@ -46,7 +46,8 @@ import {
 } from "../domain/collection";
 import { CUSTOMERS_ROUTE } from "./customers-list";
 import { COLLECTIONS_ROUTE, DISPATCHES_ROUTE, collectionMethodLabels, dispatchTitle, formatDate } from "./labels";
-import { todayInLaPaz, useSales } from "./sales-store";
+import { todayInLaPaz } from "@/shared/dates";
+import { useSales } from "./sales-store";
 import styles from "./sales.module.css";
 
 /** Registro de un cobro con la vista previa de su aplicación FIFO (IND-05.01). */

@@ -3,6 +3,7 @@
 /* Estado de los catálogos sobre repositorios en memoria. Se reinicia al recargar. */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { todayInLaPaz } from "@/shared/dates";
 import type { Repository } from "../domain/repository";
 import { campaignsUsingProduct, defaultCampaignId, issuersInUnit, validateCampaign, validateNamed } from "../domain/rules";
 import type {
@@ -56,11 +57,6 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
 export function CatalogsProvider({ children }: { children: ReactNode }) {
   const [repos] = useState(createRepos);
   const [lists, setLists] = useState<Lists>(EMPTY);
@@ -77,7 +73,7 @@ export function CatalogsProvider({ children }: { children: ReactNode }) {
 
   const currentCampaignId = lists.campaigns.some((row) => row.id === chosenCampaignId)
     ? chosenCampaignId
-    : defaultCampaignId(lists.campaigns, today());
+    : defaultCampaignId(lists.campaigns, todayInLaPaz());
 
   const refresh = useCallback(
     async (kind: CatalogKind) => {

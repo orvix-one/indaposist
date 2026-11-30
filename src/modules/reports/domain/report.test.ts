@@ -21,6 +21,8 @@ describe("valores", () => {
     assert.equal(formatValue("weight", 500n), "0,5");
     assert.equal(formatValue("rate", 69_600n), "6,9600");
     assert.equal(formatValue("money", null), "—");
+    assert.match(formatValue("date", "2026-11-05"), /^05 nov\.? 2026$/);
+    assert.equal(exportCell("date", "2026-11-05"), "2026-11-05");
   });
 
   it("exporta números como números con su formato", () => {

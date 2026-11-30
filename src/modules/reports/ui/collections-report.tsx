@@ -31,7 +31,7 @@ type CollectionRow = {
 };
 
 const COLUMNS: Column<CollectionRow>[] = [
-  { key: "date", label: "Fecha del cobro", kind: "text", width: 11, value: (row) => row.receivedOn },
+  { key: "date", label: "Fecha del cobro", kind: "date", width: 11, value: (row) => row.receivedOn },
   { key: "customer", label: "Cliente", kind: "text", width: 30, value: (row) => row.customer },
   { key: "taxId", label: "NIT / CI", kind: "text", width: 16, value: (row) => row.taxId },
   { key: "method", label: "Método", kind: "text", width: 20, value: (row) => row.method },
@@ -41,7 +41,7 @@ const COLUMNS: Column<CollectionRow>[] = [
   { key: "currency", label: "Moneda", kind: "text", width: 8, value: (row) => row.currency },
   { key: "applications", label: "Aplicado a", kind: "text", width: 44, value: (row) => row.applications },
   { key: "state", label: "Estado", kind: "text", width: 10, value: (row) => row.state },
-  { key: "annulledOn", label: "Anulado el", kind: "text", width: 11, value: (row) => row.annulledOn },
+  { key: "annulledOn", label: "Anulado el", kind: "date", width: 11, value: (row) => row.annulledOn },
   { key: "reason", label: "Motivo de la anulación", kind: "text", width: 30, value: (row) => row.annulmentReason },
   { key: "recordedBy", label: "Registrado por", kind: "text", width: 18, value: (row) => row.recordedBy },
 ];

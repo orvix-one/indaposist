@@ -4,6 +4,7 @@
 
 import { FileText, X } from "lucide-react";
 import { useState } from "react";
+import { sha256Hex } from "../files";
 import { Button } from "./button";
 import { FileDropzone } from "./file-dropzone";
 import styles from "./attachment.module.css";
@@ -20,11 +21,6 @@ export type Attachment = {
 const ATTACHMENT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
-async function sha256(file: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /** Lee un archivo elegido por el usuario, o devuelve el motivo por el que no se acepta. */
 async function readAttachment(file: File): Promise<Attachment | string> {
   if (!ATTACHMENT_TYPES.includes(file.type)) return "Adjunta un PDF o una imagen.";
@@ -33,7 +29,7 @@ async function readAttachment(file: File): Promise<Attachment | string> {
     name: file.name,
     kind: file.type === "application/pdf" ? "pdf" : "image",
     url: URL.createObjectURL(file),
-    sha256: await sha256(file),
+    sha256: await sha256Hex(file),
     sizeBytes: file.size,
   };
 }

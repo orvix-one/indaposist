@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentUser } from "@/modules/access";
+import { todayInLaPaz } from "@/shared/dates";
 import { cleanCustomer, validateCustomer, type Customer, type CustomerErrors, type CustomerInput } from "../domain/customer";
 import {
   collectedByDispatch,
@@ -53,10 +54,6 @@ type SalesContextValue = {
 };
 
 const SalesContext = createContext<SalesContextValue | null>(null);
-
-export function todayInLaPaz(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz" }).format(new Date());
-}
 
 function cleanDispatch(input: DispatchInput): DispatchInput {
   const tidy = (value: string) => value.trim().replace(/\s+/g, " ");

@@ -1,3 +1,4 @@
+import { formatDate } from "@/shared/dates";
 import type { Tone } from "@/shared/ui";
 import { parseDecimal } from "../domain/rules";
 import type { DocumentStatus, FieldPath, HistoryAction, QualityKey, TicketStatus } from "../domain/types";
@@ -104,11 +105,8 @@ export function formatKgRaw(raw: string): string {
 const dateFormat = new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/La_Paz" });
 const timeFormat = new Intl.DateTimeFormat("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
-export function formatBusinessDate(value: string): string {
-  if (!value) return "—";
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  return dateFormat.format(new Date(Date.UTC(year, month - 1, day, 12)));
-}
+/** Fecha de negocio corta, «05 nov 2026». */
+export const formatBusinessDate = formatDate;
 
 export function formatInstant(iso: string): string {
   const date = new Date(iso);

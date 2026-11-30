@@ -101,17 +101,17 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                       </Badge>
                     </Td>
                     <Td numeric>
-                      {obligation ? (
-                        <CellStack primary={formatMoney(obligation.amountCents, obligation.currency)} secondary={[isEstimated(payable) && "Estimado (precio abierto)", payable.closing && "Precio cerrado", payable.adjustment && "Descuento ajustado al pagar"].filter(Boolean).join(" · ") || undefined} />
+                      {payable.amountCents !== null ? (
+                        <CellStack primary={formatMoney(payable.amountCents, payable.currency)} secondary={[isEstimated(payable) && "Estimado (precio abierto)", payable.closing && "Precio cerrado", payable.adjustment && "Descuento ajustado al pagar"].filter(Boolean).join(" · ") || undefined} />
                       ) : (
                         "—"
                       )}
                     </Td>
                     <Td numeric className={obligation ? styles.strong : undefined}>
-                      {obligation && ticket.status === "approved" ? formatMoney(obligation.balanceCents, obligation.currency) : "—"}
+                      {obligation ? formatMoney(obligation.balanceCents, obligation.currency) : "—"}
                     </Td>
                     <Td>
-                      {obligation && ticket.status === "approved" ? (
+                      {obligation ? (
                         <Badge tone={obligationStatusMeta[obligation.status].tone} dot>
                           {obligationStatusMeta[obligation.status].label}
                         </Badge>

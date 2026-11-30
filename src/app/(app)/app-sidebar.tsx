@@ -3,13 +3,10 @@
 import {
   Banknote,
   ChartColumn,
-  FileText,
   House,
-  Inbox,
   Landmark,
   LogOut,
   Receipt,
-  Scale,
   Settings,
   Truck,
   Users,
@@ -53,8 +50,8 @@ export function AppSidebar() {
       }
     >
       <NavSection>
+        {/* Bandeja, Documentos y Liquidaciones vuelven al menú cuando tengan pantalla. */}
         <NavItem href="/" icon={<House aria-hidden />} label="Inicio" active={pathname === "/"} />
-        <NavItem href="#" icon={<Inbox aria-hidden />} label="Bandeja" disabled />
       </NavSection>
       <NavSection label="Recepción">
         <NavItem
@@ -71,10 +68,8 @@ export function AppSidebar() {
           label="Proveedores"
           active={pathname.startsWith("/proveedores")}
         />
-        <NavItem href="#" icon={<FileText aria-hidden />} label="Documentos" disabled />
       </NavSection>
       <NavSection label="Compras">
-        <NavItem href="#" icon={<Scale aria-hidden />} label="Liquidaciones" disabled />
         <NavItem href="/pagos" icon={<Wallet aria-hidden />} label="Pagos" active={pathname.startsWith("/pagos")} />
       </NavSection>
       <NavSection label="Ventas">

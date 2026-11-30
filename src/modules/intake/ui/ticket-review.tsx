@@ -418,7 +418,7 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
 
             <OfficeCard fields={fields} setFields={setFields} errors={liveIssues?.fieldErrors ?? {}} />
 
-            <AmountCard fields={fields} setFields={setFields} setValue={setValue} />
+            <AmountCard fields={fields} setFields={setFields} setValue={setValue} approved={ticket.status === "approved"} />
           </fieldset>
 
           {children}
@@ -756,10 +756,13 @@ function AmountCard({
   fields,
   setFields,
   setValue,
+  approved,
 }: {
   fields: TicketFields;
   setFields: (update: (current: TicketFields) => TicketFields) => void;
   setValue: (path: FieldPath, value: string) => void;
+  /** Aprobada, el importe vigente (con cierre de precio o ajuste al pagar) lo muestra la sección de pagos. */
+  approved: boolean;
 }) {
   const patch = (values: Partial<TicketFields>) => setFields((current) => ({ ...current, ...values }));
   const fromLiquid = liquidQuantity(fields, fields.quantityUnit);
@@ -767,7 +770,14 @@ function AmountCard({
 
   return (
     <Card>
-      <CardHeader title="Carga e importe" description="Lo que se le debe al proveedor. Los pagos se registran cuando la boleta está aprobada." />
+      <CardHeader
+        title="Carga e importe"
+        description={
+          approved
+            ? "Tal como se registró la boleta. El cierre de precio y el ajuste del líquido al pagar no la modifican: el importe vigente está en Pagos."
+            : "Lo que se le debe al proveedor. Los pagos se registran cuando la boleta está aprobada."
+        }
+      />
       <CardBody>
         <FormGrid>
           <div className={styles.priceRow}>
@@ -809,14 +819,14 @@ function AmountCard({
               </Select>
             </Field>
           </div>
-          <Field label={fieldLabel("modality")} htmlFor={fieldId("modality")} optional hint="Informativa: anticipo y cierre se definirán con Administración.">
+          <Field label={fieldLabel("modality")} htmlFor={fieldId("modality")} optional hint="Con precio abierto el importe es estimado: se pagan anticipos y el precio se cierra en Pagos.">
             <div className={styles.radioRow} role="radiogroup" aria-label={fieldLabel("modality")} id={fieldId("modality")} tabIndex={-1}>
               <Radio name="modality" label="Abierta" checked={fields.modality === "open"} onChange={() => patch({ modality: "open" })} />
               <Radio name="modality" label="Cerrada" checked={fields.modality === "closed"} onChange={() => patch({ modality: "closed" })} />
             </div>
           </Field>
           <dl className={cx(styles.summary, styles.amountSummary)}>
-            <dt>Importe</dt>
+            <dt>{approved ? "Importe registrado" : "Importe"}</dt>
             <dd className={styles.summaryStrong}>{amount === null ? "Completa carga y precio" : formatMoney(amount, fields.currency)}</dd>
           </dl>
         </FormGrid>

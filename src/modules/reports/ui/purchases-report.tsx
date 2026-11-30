@@ -48,8 +48,8 @@ const COLUMNS: Column<PurchaseRow>[] = [
   { key: "unit", label: "Unidad", kind: "text", width: 15, value: (row) => row.unit },
   { key: "site", label: "Acopio", kind: "text", width: 20, value: (row) => row.site },
   { key: "campaign", label: "Campaña", kind: "text", width: 28, value: (row) => row.campaign },
-  { key: "weighed", label: "Pesaje", kind: "text", width: 11, value: (row) => row.weighedOn },
-  { key: "arrival", label: "Llegada a oficina", kind: "text", width: 11, value: (row) => row.arrivalOn },
+  { key: "weighed", label: "Pesaje", kind: "date", width: 11, value: (row) => row.weighedOn },
+  { key: "arrival", label: "Llegada a oficina", kind: "date", width: 11, value: (row) => row.arrivalOn },
   { key: "status", label: "Estado", kind: "text", width: 12, value: (row) => row.status },
   { key: "net", label: "Peso neto (kg)", kind: "weight", value: (row) => row.netGrams },
   { key: "liquid", label: "Líquido (kg)", kind: "weight", value: (row) => row.liquidGrams },
@@ -88,9 +88,7 @@ export function PurchasesReport() {
     .filter(({ ticket, payable }) => (!campaign || ticket.fields.campaignId === campaign) && (!unitId || payable.unitId === unitId) && (!supplierId || ticket.fields.supplierId === supplierId))
     .filter(({ ticket }) => inRange(basis === "weighed" ? ticket.fields.weighedAt : ticket.fields.officeArrivalDate, from, to))
     .sort((a, b) => (a.ticket.fields.weighedAt || "").localeCompare(b.ticket.fields.weighedAt || "") || a.ticket.code.localeCompare(b.ticket.code))
-    .map(({ ticket, payable, obligation: computed }) => {
-      // Solo una boleta aprobada genera obligación: las demás muestran su importe pero no pagado ni saldo.
-      const obligation = ticket.status === "approved" ? computed : null;
+    .map(({ ticket, payable, obligation }) => {
       const supplier = suppliers.find((row) => row.id === ticket.fields.supplierId);
       const price = payable.closing ? payable.closing.finalPriceCents + payable.closing.bonusCents : payable.unitPriceCents;
       return {

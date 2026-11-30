@@ -116,6 +116,8 @@ describe("obligationFor", () => {
   it("ignora pagos de otras boletas y no existe sin importe", () => {
     assert.equal(obligationFor(bobTicket, [payment("bl-9", 400_000n)])?.paidCents, 0n);
     assert.equal(obligationFor({ ...bobTicket, amountCents: null }, []), null);
+    // Una boleta sin aprobar no genera obligación aunque tenga importe.
+    assert.equal(obligationFor({ ...bobTicket, approved: false }, []), null);
   });
 });
 
@@ -154,7 +156,7 @@ describe("validatePayment (una boleta)", () => {
 
   it("no admite pagos en boletas sin aprobar o ya pagadas", () => {
     const notApproved = { ...bobTicket, approved: false };
-    assert.ok(paymentBlocker(notApproved, obligationFor(notApproved, [])));
+    assert.equal(paymentBlocker(notApproved, obligationFor(notApproved, [])), "Solo se registran pagos de boletas aprobadas.");
     const result = validatePayment(input(), bobTicket, obligationFor(bobTicket, [payment("bl-1", 1_000_000n)]), TODAY);
     assert.equal(!result.ok && result.errors.form, "La boleta ya está pagada.");
   });
