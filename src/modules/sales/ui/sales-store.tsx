@@ -5,12 +5,28 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentUser } from "@/modules/access";
 import { cleanCustomer, validateCustomer, type Customer, type CustomerErrors, type CustomerInput } from "../domain/customer";
+import {
+  collectedByDispatch,
+  samePreview,
+  validateAnnulment,
+  validateCollection,
+  type Annulment,
+  type AnnulmentInput,
+  type AnnulmentValidation,
+  type Application,
+  type Collection,
+  type CollectionErrors,
+  type CollectionInput,
+} from "../domain/collection";
 import { receivableFor, validateDispatch, type Dispatch, type DispatchErrors, type DispatchInput, type Receivable } from "../domain/dispatch";
+import { seedCollections } from "../mock/collection-seed";
 import { seedCustomers } from "../mock/customer-seed";
 import { seedDispatches } from "../mock/dispatch-seed";
 
 export type CustomerSaveResult = { ok: true; row: Customer } | { ok: false; errors: CustomerErrors };
 export type DispatchSaveResult = { ok: true; row: Dispatch } | { ok: false; errors: DispatchErrors };
+/** `stale` trae la distribución vigente cuando la vista previa mostrada quedó desactualizada. */
+export type CollectionResult = { ok: true; collection: Collection } | { ok: false; errors: CollectionErrors; stale?: Application[] };
 
 type SalesContextValue = {
   customers: Customer[];
@@ -26,6 +42,14 @@ type SalesContextValue = {
   /** Guarda y confirma: genera la cuenta por cobrar. Confirmar dos veces conserva una sola. */
   confirmDispatch: (input: DispatchInput, id?: string) => DispatchSaveResult;
   removeDispatch: (id: string) => boolean;
+  collections: Collection[];
+  /**
+   * Registra un cobro y lo aplica FIFO con los saldos vigentes. `shown` es la distribución que vio el usuario:
+   * si ya no coincide, no registra nada y devuelve la nueva para revisión.
+   */
+  registerCollection: (input: CollectionInput, shown: Application[]) => CollectionResult;
+  /** Anula un cobro: queda en el historial y sus aplicaciones dejan de contar. */
+  annulCollection: (id: string, input: AnnulmentInput) => AnnulmentValidation;
 };
 
 const SalesContext = createContext<SalesContextValue | null>(null);
@@ -45,11 +69,18 @@ function cleanDispatch(input: DispatchInput): DispatchInput {
   };
 }
 
+function receivablesOf(dispatches: Dispatch[], collections: Collection[]): Receivable[] {
+  const collected = collectedByDispatch(collections);
+  return dispatches.map((row) => receivableFor(row, collected.get(row.id) ?? 0n)).filter((row): row is Receivable => row !== null);
+}
+
 export function SalesProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>(seedCustomers);
   const [dispatches, setDispatches] = useState<Dispatch[]>(seedDispatches);
+  const [collections, setCollections] = useState<Collection[]>(seedCollections);
   const customersRef = useRef(customers);
   const dispatchesRef = useRef(dispatches);
+  const collectionsRef = useRef(collections);
 
   const commitCustomers = (next: Customer[]) => {
     customersRef.current = next;
@@ -59,6 +90,11 @@ export function SalesProvider({ children }: { children: ReactNode }) {
   const commitDispatches = (next: Dispatch[]) => {
     dispatchesRef.current = next;
     setDispatches(next);
+  };
+
+  const commitCollections = (next: Collection[]) => {
+    collectionsRef.current = next;
+    setCollections(next);
   };
 
   const saveCustomer = useCallback((input: CustomerInput, id?: string): CustomerSaveResult => {
@@ -127,11 +163,51 @@ export function SalesProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  const receivables = useMemo(() => dispatches.map((row) => receivableFor(row)).filter((row): row is Receivable => row !== null), [dispatches]);
+  const receivables = useMemo(() => receivablesOf(dispatches, collections), [dispatches, collections]);
+
+  const registerCollection = useCallback((input: CollectionInput, shown: Application[]): CollectionResult => {
+    if (!currentUser.canRegisterCollections) return { ok: false, errors: { form: "No tienes permiso para registrar cobros." } };
+    // Se valida contra los saldos vigentes al confirmar, no contra los que había al abrir el formulario.
+    const current = receivablesOf(dispatchesRef.current, collectionsRef.current);
+    const result = validateCollection(input, current, todayInLaPaz());
+    if (!result.ok) return { ok: false, errors: result.errors };
+    if (!samePreview(shown, result.applications)) {
+      return { ok: false, errors: { form: "Los saldos cambiaron desde la vista previa. Revisa la nueva distribución y vuelve a confirmar." }, stale: result.applications };
+    }
+    if (!input.method || !input.receipt) return { ok: false, errors: { form: "Faltan datos." } };
+    const collection: Collection = {
+      id: `cob-${crypto.randomUUID().slice(0, 8)}`,
+      customerId: input.customerId,
+      receivedOn: input.receivedOn,
+      amountCents: result.amountCents,
+      currency: input.currency,
+      method: input.method,
+      bank: input.bank.trim(),
+      reference: input.reference.trim(),
+      receipt: input.receipt,
+      notes: input.notes.trim(),
+      applications: result.applications,
+      recordedBy: currentUser.name,
+      recordedAt: new Date().toISOString(),
+    };
+    commitCollections([...collectionsRef.current, collection]);
+    return { ok: true, collection };
+  }, []);
+
+  const annulCollection = useCallback((id: string, input: AnnulmentInput): AnnulmentValidation => {
+    if (!currentUser.canAnnulCollections) return { ok: false, errors: { form: "No tienes permiso para anular cobros." } };
+    const collection = collectionsRef.current.find((row) => row.id === id);
+    if (!collection) return { ok: false, errors: { form: "El cobro ya no existe." } };
+    const result = validateAnnulment(input, collection, todayInLaPaz());
+    if (!result.ok) return result;
+    const annulment: Annulment = { annulledOn: input.annulledOn, reason: input.reason.trim(), annulledBy: currentUser.name, recordedAt: new Date().toISOString() };
+    commitCollections(collectionsRef.current.map((row) => (row.id === id ? { ...row, annulment } : row)));
+    return result;
+  }, []);
 
   const value = useMemo(
-    () => ({ customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch }),
-    [customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch],
+    () => ({ customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, collections, registerCollection, annulCollection }),
+    [customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, collections, registerCollection, annulCollection],
   );
   return <SalesContext.Provider value={value}>{children}</SalesContext.Provider>;
 }

@@ -1,5 +1,6 @@
 import { divideRounded, formatScaled } from "@/shared/money";
 import type { Tone } from "@/shared/ui";
+import type { CollectionMethod } from "../domain/collection";
 import type { Dispatch, Receivable, ReceivableStatus } from "../domain/dispatch";
 
 export const DISPATCHES_ROUTE = "/despachos";
@@ -32,3 +33,14 @@ export function formatTonnes(grams: bigint): string {
 export function dispatchTitle(dispatch: Pick<Dispatch, "documentNumber" | "status">): string {
   return dispatch.documentNumber || (dispatch.status === "draft" ? "Borrador sin número" : "Sin número");
 }
+
+export const COLLECTIONS_ROUTE = "/cobros";
+
+export const collectionMethodLabels: Record<CollectionMethod, string> = {
+  transfer: "Transferencia bancaria",
+  qr: "QR",
+  check: "Cheque",
+  deposit: "Depósito",
+  cash: "Efectivo",
+  other: "Otro",
+};

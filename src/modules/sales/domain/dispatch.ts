@@ -147,8 +147,8 @@ export function validateDispatch(input: DispatchInput, mode: "draft" | "confirm"
 
 export type ReceivableStatus = "pending" | "partial" | "collected";
 
-/** Cuenta por cobrar de un despacho confirmado. Los cobros (IND-05) restarán lo aplicado. */
-export type Receivable = { dispatchId: string; customerId: string; currency: Currency; dispatchedOn: string; amountCents: bigint; collectedCents: bigint; balanceCents: bigint; status: ReceivableStatus };
+/** Cuenta por cobrar de un despacho confirmado; `collectedCents` es lo aplicado por cobros vigentes (IND-05). */
+export type Receivable = { dispatchId: string; customerId: string; documentNumber: string; currency: Currency; dispatchedOn: string; amountCents: bigint; collectedCents: bigint; balanceCents: bigint; status: ReceivableStatus };
 
 export function receivableFor(dispatch: Dispatch, collectedCents = 0n): Receivable | null {
   if (dispatch.status !== "confirmed") return null;
@@ -157,6 +157,7 @@ export function receivableFor(dispatch: Dispatch, collectedCents = 0n): Receivab
   return {
     dispatchId: dispatch.id,
     customerId: dispatch.customerId,
+    documentNumber: dispatch.documentNumber,
     currency: dispatch.currency,
     dispatchedOn: dispatch.dispatchedOn,
     amountCents,

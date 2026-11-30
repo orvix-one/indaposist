@@ -8,4 +8,6 @@ export const currentUser = {
   canRegisterPayments: true,
   canReversePayments: true,
   canConfirmDispatches: true,
+  canRegisterCollections: true,
+  canAnnulCollections: true,
 };
