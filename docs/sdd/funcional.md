@@ -42,6 +42,17 @@ Reglas definidas por Orvix el 28 de noviembre de 2026, a validar con Administrac
 
 **Aceptación**. Una boleta de Bs 10.000 con un pago de Bs 4.000 queda abierta con Bs 6.000 de saldo. Una boleta en USD pagada en bolivianos aplica el importe convertido con la tasa de ese pago, y dos pagos en fechas distintas conservan tasas distintas. Un pago mayor al saldo se rechaza. Al cubrir el saldo, la boleta queda cerrada.
 
+### Un pago para varias boletas
+
+Supuestos de Orvix del 30 de noviembre de 2026, tomados del relevamiento del 18/11 y a validar con Administración y Contabilidad (D04).
+
+- Un comprobante puede cubrir varias boletas abiertas del mismo proveedor, la misma unidad de negocio y la misma moneda. Una selección que mezcla unidades se paga por separado.
+- El importe del comprobante, convertido a la moneda de las boletas con su tipo de cambio, se reparte de la boleta más antigua a la más nueva por fecha de llegada a oficina, saldando cada una antes de pasar a la siguiente. El operador puede ajustar el monto de cada boleta antes de confirmar; la suma debe coincidir con el importe convertido y ninguna boleta puede recibir más que su saldo.
+- La glosa se propone con producto, boletas, unidad, toneladas y precio promedio, y se puede editar. Las toneladas son la carga a pagar de las boletas elegidas; el precio promedio es la suma de sus importes dividida por esas toneladas. Ejemplo: «Compra de Soya en grano, boletas 0048249 y 0048509, Cuatro Cañadas, 57,563 t, precio promedio Bs 2.150,00/t».
+- El pago conserva el comprobante, la glosa y el monto aplicado a cada boleta. Un pago de una sola boleta es el mismo caso con una asignación.
+
+**Aceptación**. Dos boletas con saldos de Bs 30.000 (la más antigua) y Bs 20.000 y un comprobante de Bs 40.000 aplican Bs 30.000 y Bs 10.000; la segunda queda abierta con Bs 10.000. Una selección con boletas de dos unidades se rechaza. Asignaciones que no suman el importe convertido, o que superan el saldo de una boleta, se rechazan.
+
 ### Pendiente de validar (D04)
 
 - La modalidad comercial es abierta o cerrada. La abierta admite anticipos y cierre posterior según reglas de Administración. Bonos y ajustes se registran como conceptos explícitos. La moneda, tasa aplicada, valor, fecha y versión de la regla quedan asociados a la liquidación o pago que los usa.
