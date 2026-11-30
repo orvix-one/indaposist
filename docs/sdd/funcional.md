@@ -74,6 +74,18 @@ Pedido de Orvix del 30 de noviembre de 2026 para un caso excepcional que se defi
 
 **Aceptación**. Una boleta con carga de 26,970 t, neto de 27,450 t y precio de Bs 2.150,00/t (importe Bs 57.985,50) ajustada a 27,450 t pasa a Bs 59.017,50 y su saldo sube Bs 1.032,00. Un valor menor a la carga registrada o mayor al neto, o sin motivo, se rechaza. Al revertir el pago que lo originó, el importe vuelve a Bs 57.985,50.
 
+### Anticipo y cierre de precio abierto
+
+Supuestos de Orvix del 30 de noviembre de 2026, tomados del relevamiento del 18/11 y a validar con Administración y Contabilidad (D04).
+
+- Una boleta con modalidad de precio **abierta** tiene un importe **estimado** con el precio informado al registrarla. El estimado se distingue en la boleta, la lista de pagos, la ficha del proveedor y el historial en PDF.
+- Un pago puede registrarse como **anticipo**. En boletas con precio abierto es el concepto propuesto y se muestra como referencia el 40–60 % del importe estimado, sin imponerlo. La glosa lo indica.
+- **Cierre de precio:** Administración fija el precio final por unidad y, si corresponde, un bono por unidad, con fecha y observaciones. El importe pasa a ser la carga pagable × (precio final + bono) y el saldo descuenta lo ya pagado, incluidos los anticipos. El precio anterior queda en el historial; un cierre posterior corrige al anterior.
+- No se puede cerrar con un importe menor a lo ya pagado.
+- Quedan por definir con INDAPO la base del anticipo, quién lo autoriza, el tipo de cambio aplicable al cierre y si bonos y ajustes se registran como conceptos separados.
+
+**Aceptación**. Una boleta de 26,970 t con precio abierto estimado en Bs 2.150,00/t (Bs 57.985,50) recibe un anticipo de Bs 23.194,20 (40 %). Al cerrar a Bs 2.200,00/t con bono de Bs 20,00/t, el importe pasa a Bs 59.873,40 y el saldo a Bs 36.679,20. Un cierre cuyo importe queda por debajo de lo pagado se rechaza.
+
 ### Pendiente de validar (D04)
 
 - La modalidad comercial es abierta o cerrada. La abierta admite anticipos y cierre posterior según reglas de Administración. Bonos y ajustes se registran como conceptos explícitos. La moneda, tasa aplicada, valor, fecha y versión de la regla quedan asociados a la liquidación o pago que los usa.
