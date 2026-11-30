@@ -8,6 +8,7 @@ import {
   pendingVerification,
   setFieldValue,
   ticketAmountCents,
+  ticketLoadGrams,
   validateDecision,
   validateForSubmit,
   weightChecks,
@@ -169,5 +170,13 @@ describe("importe de la boleta", () => {
     const invalid = validateForSubmit({ suggestions: {} }, filled({ quantity: "0", price: "2.150,555" }), []);
     assert.equal(invalid.fieldErrors.quantity, "Debe ser mayor que cero.");
     assert.ok(invalid.fieldErrors.price?.startsWith("Número no válido"));
+  });
+});
+
+describe("ticketLoadGrams", () => {
+  it("lleva la carga a gramos según su unidad", () => {
+    assert.equal(ticketLoadGrams({ quantity: "26,97", quantityUnit: "t" }), 26_970_000n);
+    assert.equal(ticketLoadGrams({ quantity: "26.970", quantityUnit: "kg" }), 26_970_000n);
+    assert.equal(ticketLoadGrams({ quantity: "", quantityUnit: "t" }), null);
   });
 });

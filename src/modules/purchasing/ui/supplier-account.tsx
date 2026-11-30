@@ -42,7 +42,6 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
     [rows, supplierId],
   );
   const codeOf = (ticketId: string) => tickets.find((ticket) => ticket.id === ticketId)?.code ?? ticketId;
-  const currencyOf = (ticketId: string) => rows.find((row) => row.ticket.id === ticketId)?.payable.currency ?? "BOB";
 
   return (
     <div className={styles.stack}>
@@ -70,7 +69,7 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                 <Th>Pesaje</Th>
                 <Th>Unidad</Th>
                 <Th numeric>Líquido (kg)</Th>
-                <Th>Boleta</Th>
+                <Th>Boletas y glosa</Th>
                 <Th numeric>Importe</Th>
                 <Th numeric>Saldo</Th>
                 <Th>Pago</Th>
@@ -144,15 +143,20 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                     <CellStack primary={formatBusinessDate(payment.paidOn)} secondary={payment.responsible} />
                   </Td>
                   <Td>
-                    <Link href={`/boletas/${payment.ticketId}`} className={styles.rowLink}>
-                      <Mono>{codeOf(payment.ticketId)}</Mono>
-                    </Link>
+                    <span className={styles.codeList}>
+                      {payment.allocations.map(({ ticketId }) => (
+                        <Link key={ticketId} href={`/boletas/${ticketId}`} className={styles.rowLink}>
+                          <Mono>{codeOf(ticketId)}</Mono>
+                        </Link>
+                      ))}
+                    </span>
+                    <span className={styles.gloss}>{payment.gloss}</span>
                   </Td>
                   <Td numeric>
                     <CellStack primary={formatMoney(payment.amountCents, payment.currency)} secondary={`T. c. ${formatRate(payment.rate)}`} />
                   </Td>
                   <Td numeric className={styles.strong}>
-                    {formatMoney(payment.appliedCents, currencyOf(payment.ticketId))}
+                    {formatMoney(payment.appliedCents, payment.ticketCurrency)}
                   </Td>
                   <Td>
                     <CellStack primary={paymentMethodLabels[payment.method]} secondary={`${payment.bank} · ${payment.account}`} />

@@ -15,16 +15,22 @@ export type Receipt = {
   synthetic?: boolean;
 };
 
-/** Pago registrado. Importes en centavos; tipo de cambio en Bs por USD con 4 decimales. */
+/** Parte de un pago aplicada a una boleta, en la moneda de la boleta. */
+export type Allocation = { ticketId: string; appliedCents: bigint };
+
+/** Pago registrado: un comprobante que cubre una o varias boletas. Importes en centavos; tipo de cambio en Bs por USD con 4 decimales. */
 export type Payment = {
   id: string;
-  ticketId: string;
   paidOn: string;
   amountCents: bigint;
   currency: Currency;
   rate: bigint;
-  /** Importe aplicado a la boleta, en la moneda de la boleta, convertido con `rate`. */
+  /** Moneda de las boletas que cubre; todas comparten moneda. */
+  ticketCurrency: Currency;
+  /** Total aplicado a las boletas, convertido con `rate`. Es la suma de las asignaciones. */
   appliedCents: bigint;
+  allocations: Allocation[];
+  gloss: string;
   method: PaymentMethod;
   bank: string;
   account: string;
@@ -45,6 +51,7 @@ export type PaymentInput = {
   bank: string;
   account: string;
   responsible: string;
+  gloss: string;
   notes: string;
   receipt: Receipt | null;
 };
@@ -67,7 +74,16 @@ export type Obligation = {
 export type PayableTicket = {
   id: string;
   supplierId: string;
+  unitId: string;
+  /** Llegada a oficina (AAAA-MM-DD): ordena el reparto de un pago entre varias boletas. */
+  arrivalDate: string;
+  /** Identificador que se nombra en la glosa: tiquete de balanza o, si falta, el código de la boleta. */
+  label: string;
+  /** Carga a pagar en gramos, para sumar toneladas exactas. Null si falta. */
+  loadGrams: bigint | null;
   approved: boolean;
   currency: Currency;
   amountCents: bigint | null;
 };
+
+export type PayableEntry = { ticket: PayableTicket; obligation: Obligation | null };

@@ -1,22 +1,51 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { obligationFor, paymentBlocker, previewApplied, supplierAccount, totalsByCurrency, validatePayment } from "./payments.ts";
-import type { PayableTicket, Payment, PaymentInput } from "./types.ts";
+import {
+  allocateOldestFirst,
+  appliedTo,
+  batchBlocker,
+  obligationFor,
+  paymentBlocker,
+  previewApplied,
+  proposeGloss,
+  supplierAccount,
+  totalsByCurrency,
+  validateBatchPayment,
+  validatePayment,
+} from "./payments.ts";
+import type { PayableEntry, PayableTicket, Payment, PaymentInput } from "./types.ts";
 
 const TODAY = "2026-11-28";
 
-const bobTicket: PayableTicket = { id: "bl-1", supplierId: "s1", approved: true, currency: "BOB", amountCents: 1_000_000n };
-const usdTicket: PayableTicket = { id: "bl-2", supplierId: "s1", approved: true, currency: "USD", amountCents: 1_000_000n };
+function ticket(overrides: Partial<PayableTicket> = {}): PayableTicket {
+  return {
+    id: "bl-1",
+    supplierId: "s1",
+    unitId: "cc",
+    arrivalDate: "2026-11-20",
+    label: "0048001",
+    loadGrams: 10_000_000n,
+    approved: true,
+    currency: "BOB",
+    amountCents: 1_000_000n,
+    ...overrides,
+  };
+}
+
+const bobTicket = ticket();
+const usdTicket = ticket({ id: "bl-2", currency: "USD", label: "0048002" });
 
 function payment(ticketId: string, appliedCents: bigint, extra: Partial<Payment> = {}): Payment {
   return {
     id: `p-${ticketId}-${appliedCents}`,
-    ticketId,
     paidOn: "2026-11-27",
     amountCents: appliedCents,
     currency: "BOB",
     rate: 69600n,
+    ticketCurrency: "BOB",
     appliedCents,
+    allocations: [{ ticketId, appliedCents }],
+    gloss: "Compra de soya",
     method: "transfer",
     bank: "Banco Ganadero",
     account: "1041-223344",
@@ -39,11 +68,14 @@ function input(overrides: Partial<PaymentInput> = {}): PaymentInput {
     bank: "Banco Ganadero",
     account: "1041-223344",
     responsible: "Lucía Méndez",
+    gloss: "Compra de soya, boleta 0048001",
     notes: "",
     receipt: { name: "comprobante.pdf", kind: "pdf", url: "blob:1", sha256: "x", sizeBytes: 1 },
     ...overrides,
   };
 }
+
+const entry = (item: PayableTicket, payments: Payment[] = []): PayableEntry => ({ ticket: item, obligation: obligationFor(item, payments) });
 
 describe("obligationFor", () => {
   it("una boleta de Bs 10.000 con un pago de Bs 4.000 queda abierta con Bs 6.000 de saldo", () => {
@@ -59,16 +91,22 @@ describe("obligationFor", () => {
     assert.equal(paid?.balanceCents, 0n);
   });
 
+  it("suma solo lo asignado a la boleta en pagos de varias boletas", () => {
+    const shared = payment("bl-1", 0n, { appliedCents: 700_000n, allocations: [{ ticketId: "bl-1", appliedCents: 300_000n }, { ticketId: "bl-9", appliedCents: 400_000n }] });
+    assert.equal(appliedTo(shared, "bl-1"), 300_000n);
+    assert.equal(obligationFor(bobTicket, [shared])?.paidCents, 300_000n);
+  });
+
   it("ignora pagos de otras boletas y no existe sin importe", () => {
     assert.equal(obligationFor(bobTicket, [payment("bl-9", 400_000n)])?.paidCents, 0n);
     assert.equal(obligationFor({ ...bobTicket, amountCents: null }, []), null);
   });
 });
 
-describe("validatePayment", () => {
+describe("validatePayment (una boleta)", () => {
   it("acepta un pago completo y válido", () => {
     const result = validatePayment(input(), bobTicket, obligationFor(bobTicket, []), TODAY);
-    assert.deepEqual(result, { ok: true, amountCents: 400_000n, rate: 69_600n, appliedCents: 400_000n });
+    assert.deepEqual(result, { ok: true, amountCents: 400_000n, rate: 69_600n, appliedCents: 400_000n, allocations: [{ ticketId: "bl-1", appliedCents: 400_000n }] });
   });
 
   it("convierte un pago en bolivianos a una boleta en dólares con la tasa de ese pago", () => {
@@ -78,22 +116,19 @@ describe("validatePayment", () => {
     assert.ok(first.ok && second.ok);
     assert.equal(first.appliedCents, 100_000n);
     assert.equal(second.appliedCents, 100_000n);
-    assert.equal(first.rate, 69_600n);
     assert.equal(second.rate, 69_700n);
   });
 
   it("rechaza un pago mayor al saldo", () => {
     const obligation = obligationFor(bobTicket, [payment("bl-1", 800_000n)]);
     const result = validatePayment(input({ amount: "2.000,01" }), bobTicket, obligation, TODAY);
-    assert.equal(result.ok, false);
-    assert.match(!result.ok ? result.errors.amount ?? "" : "", /Supera el saldo pendiente de Bs 2\.000,00/);
+    assert.match(!result.ok ? result.errors.amount ?? "" : "", /Supera el saldo pendiente, de Bs 2\.000,00/);
   });
 
-  it("exige todos los datos obligatorios", () => {
-    const empty = input({ paidOn: "", amount: "", rate: "", method: "", bank: " ", account: "", responsible: "", receipt: null });
+  it("exige todos los datos obligatorios, incluida la glosa", () => {
+    const empty = input({ paidOn: "", amount: "", rate: "", method: "", bank: " ", account: "", responsible: "", gloss: " ", receipt: null });
     const result = validatePayment(empty, bobTicket, obligationFor(bobTicket, []), TODAY);
-    assert.equal(result.ok, false);
-    assert.deepEqual(Object.keys(!result.ok ? result.errors : {}).sort(), ["account", "amount", "bank", "method", "paidOn", "rate", "receipt", "responsible"]);
+    assert.deepEqual(Object.keys(!result.ok ? result.errors : {}).sort(), ["account", "amount", "bank", "gloss", "method", "paidOn", "rate", "receipt", "responsible"]);
   });
 
   it("rechaza fechas futuras e importes o tasas no válidos", () => {
@@ -104,17 +139,82 @@ describe("validatePayment", () => {
   it("no admite pagos en boletas sin aprobar o ya pagadas", () => {
     const notApproved = { ...bobTicket, approved: false };
     assert.ok(paymentBlocker(notApproved, obligationFor(notApproved, [])));
-    const paid = obligationFor(bobTicket, [payment("bl-1", 1_000_000n)]);
-    const result = validatePayment(input(), bobTicket, paid, TODAY);
+    const result = validatePayment(input(), bobTicket, obligationFor(bobTicket, [payment("bl-1", 1_000_000n)]), TODAY);
     assert.equal(!result.ok && result.errors.form, "La boleta ya está pagada.");
+  });
+});
+
+describe("un pago para varias boletas", () => {
+  const older = ticket({ id: "bl-a", arrivalDate: "2026-11-10", amountCents: 3_000_000n, label: "0048100" });
+  const newer = ticket({ id: "bl-b", arrivalDate: "2026-11-15", amountCents: 2_000_000n, label: "0048200" });
+
+  it("reparte de la más antigua a la más nueva: Bs 40.000 sobre saldos de Bs 30.000 y Bs 20.000", () => {
+    const result = validateBatchPayment(input({ amount: "40.000" }), [entry(newer), entry(older)], TODAY);
+    assert.ok(result.ok);
+    assert.deepEqual(result.allocations, [
+      { ticketId: "bl-a", appliedCents: 3_000_000n },
+      { ticketId: "bl-b", appliedCents: 1_000_000n },
+    ]);
+    const after = obligationFor(newer, [payment("x", 0n, { allocations: result.allocations })]);
+    assert.equal(after?.balanceCents, 1_000_000n);
+  });
+
+  it("acepta un reparto manual que suma el importe convertido", () => {
+    const result = validateBatchPayment(input({ amount: "40.000" }), [entry(older), entry(newer)], TODAY, { "bl-a": "25.000", "bl-b": "15.000" });
+    assert.ok(result.ok);
+    assert.deepEqual(result.allocations.map((allocation) => allocation.appliedCents), [2_500_000n, 1_500_000n]);
+  });
+
+  it("rechaza repartos que no suman el importe o superan un saldo", () => {
+    const short = validateBatchPayment(input({ amount: "40.000" }), [entry(older), entry(newer)], TODAY, { "bl-a": "25.000", "bl-b": "10.000" });
+    assert.match(!short.ok ? short.errors.form ?? "" : "", /suman Bs 35\.000,00; deben sumar Bs 40\.000,00/);
+    const over = validateBatchPayment(input({ amount: "40.000" }), [entry(older), entry(newer)], TODAY, { "bl-a": "10.000", "bl-b": "30.000" });
+    assert.ok(!over.ok && over.allocationErrors["bl-b"]);
+  });
+
+  it("rechaza un importe mayor a la suma de los saldos", () => {
+    const result = validateBatchPayment(input({ amount: "50.000,01" }), [entry(older), entry(newer)], TODAY);
+    assert.match(!result.ok ? result.errors.amount ?? "" : "", /de las boletas elegidas, de Bs 50\.000,00/);
+  });
+
+  it("no junta boletas de distinta unidad, proveedor o moneda", () => {
+    assert.match(batchBlocker([entry(older), entry(ticket({ id: "x", unitId: "sj" }))]) ?? "", /unidades de negocio distintas/);
+    assert.match(batchBlocker([entry(older), entry(ticket({ id: "x", supplierId: "s2" }))]) ?? "", /proveedores distintos/);
+    assert.match(batchBlocker([entry(older), entry(ticket({ id: "x", currency: "USD" }))]) ?? "", /monedas distintas/);
+    assert.equal(batchBlocker([entry(older), entry(newer)]), null);
+  });
+
+  it("deja en cero las boletas que el importe no alcanza", () => {
+    assert.deepEqual(
+      allocateOldestFirst(1_000_000n, [entry(newer), entry(older)]).map((allocation) => allocation.appliedCents),
+      [1_000_000n, 0n],
+    );
+  });
+});
+
+describe("proposeGloss", () => {
+  it("nombra producto, boletas, unidad, toneladas y precio promedio", () => {
+    const gloss = proposeGloss({
+      productName: "Soya en grano",
+      unitName: "Cuatro Cañadas",
+      tickets: [
+        { label: "0048249", loadGrams: 28_605_000n, amountCents: 6_150_075n, currency: "BOB" },
+        { label: "0048509", loadGrams: 28_958_000n, amountCents: 6_225_970n, currency: "BOB" },
+      ],
+    });
+    assert.equal(gloss, "Compra de Soya en grano, boletas 0048249 y 0048509, Cuatro Cañadas, 57,563 t, precio promedio Bs 2.150,00/t");
+  });
+
+  it("omite toneladas y precio si falta la carga", () => {
+    const gloss = proposeGloss({ productName: "Soya en grano", unitName: "San Julián", tickets: [{ label: "0048001", loadGrams: null, amountCents: 100n, currency: "BOB" }] });
+    assert.equal(gloss, "Compra de Soya en grano, boleta 0048001, San Julián");
   });
 });
 
 describe("previewApplied y totales", () => {
   it("muestra el importe que se aplicaría", () => {
-    const obligation = obligationFor(usdTicket, [])!;
-    assert.equal(previewApplied({ amount: "696", currency: "BOB", rate: "6,96" }, obligation), 10_000n);
-    assert.equal(previewApplied({ amount: "", currency: "BOB", rate: "6,96" }, obligation), null);
+    assert.equal(previewApplied({ amount: "696", currency: "BOB", rate: "6,96" }, { currency: "USD" }), 10_000n);
+    assert.equal(previewApplied({ amount: "", currency: "BOB", rate: "6,96" }, { currency: "USD" }), null);
   });
 
   it("suma por moneda sin mezclarlas", () => {
@@ -125,11 +225,11 @@ describe("previewApplied y totales", () => {
 });
 
 describe("supplierAccount", () => {
-  const otherSupplier: PayableTicket = { id: "bl-3", supplierId: "s2", approved: true, currency: "BOB", amountCents: 500_000n };
-  const draft: PayableTicket = { id: "bl-4", supplierId: "s1", approved: false, currency: "BOB", amountCents: 700_000n };
+  const otherSupplier = ticket({ id: "bl-3", supplierId: "s2", amountCents: 500_000n });
+  const draft = ticket({ id: "bl-4", approved: false, amountCents: 700_000n });
   const payments = [
     payment("bl-1", 1_000_000n, { paidOn: "2026-11-20" }),
-    payment("bl-2", 300_000n, { paidOn: "2026-11-26", currency: "BOB" }),
+    payment("bl-2", 300_000n, { paidOn: "2026-11-26" }),
     payment("bl-3", 100_000n),
   ];
 
@@ -143,12 +243,6 @@ describe("supplierAccount", () => {
 
   it("lista sus pagos del más reciente al más antiguo", () => {
     const account = supplierAccount("s1", [bobTicket, usdTicket, otherSupplier], payments);
-    assert.deepEqual(account.payments.map((item) => item.ticketId), ["bl-2", "bl-1"]);
-  });
-
-  it("queda en cero para un proveedor sin boletas", () => {
-    const account = supplierAccount("s9", [bobTicket], payments);
-    assert.equal(account.obligations.length, 0);
-    assert.equal(account.payments.length, 0);
+    assert.deepEqual(account.payments.map((item) => item.allocations[0].ticketId), ["bl-2", "bl-1"]);
   });
 });

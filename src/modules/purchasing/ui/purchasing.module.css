@@ -104,3 +104,61 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.codeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
+
+.gloss {
+  display: block;
+  max-width: 42ch;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.bulkDock {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-3);
+}
+
+.bulkNote {
+  max-width: 44ch;
+  white-space: normal;
+  opacity: 0.9;
+}
+
+.batchLayout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.batchActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.allocationInput {
+  width: 140px;
+  margin-left: auto;
+}
+
+.allocationError {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-danger-fg);
+  font-size: var(--text-xs);
+  white-space: normal;
+}
+
+.totalRow td {
+  font-weight: 600;
+  border-top: 1px solid var(--color-border-strong, var(--color-border));
+}

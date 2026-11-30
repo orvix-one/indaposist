@@ -37,6 +37,13 @@ export function ticketAmountCents(fields: Pick<TicketFields, "quantity" | "price
   return productToCents(quantity, QUANTITY_DECIMALS, price, PRICE_DECIMALS);
 }
 
+/** Carga a pagar en gramos (entero exacto), para sumar toneladas sin redondeos. Null si falta o no es válida. */
+export function ticketLoadGrams(fields: Pick<TicketFields, "quantity" | "quantityUnit">): bigint | null {
+  const quantity = parseScaled(fields.quantity, QUANTITY_DECIMALS);
+  if (quantity === null) return null;
+  return fields.quantityUnit === "kg" ? quantity : quantity * 1000n;
+}
+
 /** Peso líquido expresado en la unidad elegida, para usarlo como carga a pagar. */
 export function liquidQuantity(fields: Pick<TicketFields, "liquidKg">, unit: QuantityUnit): string | null {
   const kg = parseScaled(fields.liquidKg, QUANTITY_DECIMALS);
