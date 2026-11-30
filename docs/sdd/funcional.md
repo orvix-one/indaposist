@@ -53,6 +53,17 @@ Supuestos de Orvix del 30 de noviembre de 2026, tomados del relevamiento del 18/
 
 **Aceptación**. Dos boletas con saldos de Bs 30.000 (la más antigua) y Bs 20.000 y un comprobante de Bs 40.000 aplican Bs 30.000 y Bs 10.000; la segunda queda abierta con Bs 10.000. Una selección con boletas de dos unidades se rechaza. Asignaciones que no suman el importe convertido, o que superan el saldo de una boleta, se rechazan.
 
+### Reversión de un pago
+
+Supuestos de Orvix del 30 de noviembre de 2026, a validar con Administración y Contabilidad (D04 y D05).
+
+- Un pago registrado no se edita ni se borra. Para corregirlo, Administración lo revierte completo con fecha y motivo. El pago original queda visible, marcado como revertido con su fecha, motivo y responsable, y deja de contar en lo pagado.
+- Si el comprobante cubría varias boletas, la reversión alcanza a todas y cada una recupera el saldo que se le había aplicado. Después se registra el pago correcto.
+- La fecha de reversión no puede ser anterior al pago ni posterior a hoy. Un pago revertido no se puede revertir otra vez.
+- Quedan por definir con INDAPO quién autoriza una reversión, si se admiten reversiones parciales y cómo se registra la devolución bancaria.
+
+**Aceptación**. Una boleta cerrada con un único pago de Bs 10.000 que se revierte vuelve a quedar abierta con Bs 10.000 de saldo, y el pago sigue en su historial marcado como revertido. Revertir un pago de dos boletas devuelve a cada una lo que se le había aplicado. Una reversión sin motivo, o de un pago ya revertido, se rechaza.
+
 ### Pendiente de validar (D04)
 
 - La modalidad comercial es abierta o cerrada. La abierta admite anticipos y cierre posterior según reglas de Administración. Bonos y ajustes se registran como conceptos explícitos. La moneda, tasa aplicada, valor, fecha y versión de la regla quedan asociados a la liquidación o pago que los usa.
