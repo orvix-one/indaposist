@@ -154,6 +154,17 @@
   white-space: nowrap;
 }
 
+.reversed {
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+}
+
+.reversalNote {
+  display: block;
+  color: var(--color-danger-fg);
+  font-size: var(--text-xs);
+}
+
 .sub {
   display: block;
   color: var(--color-text-tertiary);

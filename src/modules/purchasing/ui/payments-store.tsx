@@ -6,8 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { currentUser } from "@/modules/access";
 import { businessUnitIdFor, useCatalogs, type Issuer } from "@/modules/catalogs";
 import { ticketAmountCents, ticketLoadGrams, useTickets, type Ticket } from "@/modules/intake";
-import { obligationFor, validateBatchPayment, type BatchValidation } from "../domain/payments";
-import type { Obligation, PayableTicket, Payment, PaymentInput } from "../domain/types";
+import { obligationFor, validateBatchPayment, validateReversal, type BatchValidation, type ReversalValidation } from "../domain/payments";
+import type { Obligation, PayableTicket, Payment, PaymentInput, ReversalInput } from "../domain/types";
 import { seedPayments } from "../mock/seed";
 
 export type PayableRow = { ticket: Ticket; payable: PayableTicket; obligation: Obligation | null };
@@ -19,6 +19,8 @@ type PaymentsContextValue = {
   rows: PayableRow[];
   /** Registra un comprobante para una o varias boletas. Sin `manual`, reparte de la más antigua a la más nueva. */
   registerPayment: (ticketIds: string[], input: PaymentInput, manual?: Record<string, string>) => RegisterResult;
+  /** Revierte un pago completo: queda en el historial pero deja de contar en lo pagado. */
+  reversePayment: (paymentId: string, input: ReversalInput) => ReversalValidation;
 };
 
 const PaymentsContext = createContext<PaymentsContextValue | null>(null);
@@ -106,7 +108,22 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     return { ok: true, payment };
   }, []);
 
-  const value = useMemo(() => ({ payments, rows, registerPayment }), [payments, rows, registerPayment]);
+  const reversePayment = useCallback((paymentId: string, input: ReversalInput): ReversalValidation => {
+    if (!currentUser.canReversePayments) return { ok: false, errors: { form: "No tienes permiso para revertir pagos." } };
+    const payment = paymentsRef.current.find((item) => item.id === paymentId);
+    if (!payment) return { ok: false, errors: { form: "El pago ya no existe." } };
+    const result = validateReversal(input, payment, todayInLaPaz());
+    if (!result.ok) return result;
+    const reversed: Payment = {
+      ...payment,
+      reversal: { reversedOn: input.reversedOn, reason: input.reason.trim(), reversedBy: currentUser.name, recordedAt: new Date().toISOString() },
+    };
+    paymentsRef.current = paymentsRef.current.map((item) => (item.id === paymentId ? reversed : item));
+    setPayments(paymentsRef.current);
+    return result;
+  }, []);
+
+  const value = useMemo(() => ({ payments, rows, registerPayment, reversePayment }), [payments, rows, registerPayment, reversePayment]);
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }
 

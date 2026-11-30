@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   allocateOldestFirst,
+  validateReversal,
   appliedTo,
   batchBlocker,
   obligationFor,
@@ -244,5 +245,37 @@ describe("supplierAccount", () => {
   it("lista sus pagos del más reciente al más antiguo", () => {
     const account = supplierAccount("s1", [bobTicket, usdTicket, otherSupplier], payments);
     assert.deepEqual(account.payments.map((item) => item.allocations[0].ticketId), ["bl-2", "bl-1"]);
+  });
+});
+
+describe("reversión de un pago", () => {
+  const reversal = { reversedOn: "2026-11-28", reason: "Transferencia devuelta por el banco", reversedBy: "Lucía Méndez", recordedAt: "2026-11-28T10:00:00Z" };
+
+  it("una boleta cerrada con un único pago revertido vuelve a quedar abierta", () => {
+    const paid = payment("bl-1", 1_000_000n);
+    assert.equal(obligationFor(bobTicket, [paid])?.status, "paid");
+    const after = obligationFor(bobTicket, [{ ...paid, reversal }]);
+    assert.equal(after?.status, "pending");
+    assert.equal(after?.balanceCents, 1_000_000n);
+  });
+
+  it("revertir un pago de dos boletas devuelve a cada una lo aplicado", () => {
+    const other = ticket({ id: "bl-b", amountCents: 500_000n });
+    const shared = payment("bl-1", 0n, { appliedCents: 900_000n, allocations: [{ ticketId: "bl-1", appliedCents: 600_000n }, { ticketId: "bl-b", appliedCents: 300_000n }], reversal });
+    assert.equal(obligationFor(bobTicket, [shared])?.balanceCents, 1_000_000n);
+    assert.equal(obligationFor(other, [shared])?.balanceCents, 500_000n);
+  });
+
+  it("exige motivo y fecha entre el pago y hoy", () => {
+    const paid = payment("bl-1", 1_000_000n, { paidOn: "2026-11-27" });
+    assert.deepEqual(validateReversal({ reversedOn: "2026-11-28", reason: "Cargado dos veces" }, paid, TODAY), { ok: true });
+    const result = validateReversal({ reversedOn: "2026-11-26", reason: " " }, paid, TODAY);
+    assert.ok(!result.ok && result.errors.reversedOn && result.errors.reason);
+    assert.ok(!validateReversal({ reversedOn: "2026-11-29", reason: "Cargado dos veces" }, paid, TODAY).ok);
+  });
+
+  it("no revierte un pago ya revertido", () => {
+    const result = validateReversal({ reversedOn: "2026-11-28", reason: "Otra vez" }, payment("bl-1", 1n, { reversal }), TODAY);
+    assert.equal(!result.ok && result.errors.form, "El pago ya está revertido.");
   });
 });

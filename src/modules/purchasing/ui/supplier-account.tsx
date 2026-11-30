@@ -27,6 +27,7 @@ import {
 import { supplierAccount } from "../domain/payments";
 import { obligationStatusMeta, paymentMethodLabels } from "./labels";
 import { usePayments } from "./payments-store";
+import { ReversalNote, ReversedBadge } from "./reversal";
 import styles from "./purchasing.module.css";
 
 /** Cuenta del proveedor en su ficha: saldo por moneda, sus boletas y sus pagos. */
@@ -141,6 +142,7 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                 <tr key={payment.id}>
                   <Td>
                     <CellStack primary={formatBusinessDate(payment.paidOn)} secondary={payment.responsible} />
+                    <ReversedBadge payment={payment} />
                   </Td>
                   <Td>
                     <span className={styles.codeList}>
@@ -151,11 +153,12 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                       ))}
                     </span>
                     <span className={styles.gloss}>{payment.gloss}</span>
+                    <ReversalNote payment={payment} />
                   </Td>
                   <Td numeric>
                     <CellStack primary={formatMoney(payment.amountCents, payment.currency)} secondary={`T. c. ${formatRate(payment.rate)}`} />
                   </Td>
-                  <Td numeric className={styles.strong}>
+                  <Td numeric className={payment.reversal ? styles.reversedAmount : styles.strong}>
                     {formatMoney(payment.appliedCents, payment.ticketCurrency)}
                   </Td>
                   <Td>

@@ -66,6 +66,7 @@ export function PaymentsPage() {
   const lastPaidOn = useMemo(() => {
     const result = new Map<string, string>();
     for (const payment of payments) {
+      if (payment.reversal) continue;
       for (const { ticketId } of payment.allocations) if ((result.get(ticketId) ?? "") < payment.paidOn) result.set(ticketId, payment.paidOn);
     }
     return result;

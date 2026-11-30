@@ -311,10 +311,15 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                         <td>
                           {paymentMethodLabels[payment.method]}
                           <span className={styles.sub}>{payment.bank}</span>
+                          {payment.reversal && (
+                            <span className={styles.reversalNote}>
+                              Revertido el {formatBusinessDate(payment.reversal.reversedOn)}: {payment.reversal.reason}
+                            </span>
+                          )}
                         </td>
-                        <td className={styles.num}>{formatMoney(payment.amountCents, payment.currency)}</td>
+                        <td className={`${styles.num} ${payment.reversal ? styles.reversed : ""}`}>{formatMoney(payment.amountCents, payment.currency)}</td>
                         <td className={styles.num}>{formatRate(payment.rate)}</td>
-                        <td className={styles.num}>{formatMoney(appliedInReport(payment), payment.ticketCurrency)}</td>
+                        <td className={`${styles.num} ${payment.reversal ? styles.reversed : ""}`}>{formatMoney(appliedInReport(payment), payment.ticketCurrency)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -326,6 +331,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
 
         <footer className={styles.footer}>
           Incluye solo boletas aprobadas.
+          {ownPayments.some((payment) => payment.reversal) && " Los pagos revertidos figuran tachados y no cuentan en lo pagado."}
           {pendingReview > 0 && ` ${pendingReview === 1 ? "Hay 1 boleta" : `Hay ${pendingReview} boletas`} en revisión que todavía no figura${pendingReview === 1 ? "" : "n"}.`}{" "}
           Saldos al {issuedFormat.format(issuedAt)}
         </footer>
