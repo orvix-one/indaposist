@@ -55,13 +55,17 @@ export function seedPayments(tickets: Ticket[]): Payment[] {
         sizeBytes: 42_000 + index * 517,
         synthetic: true,
       };
+      // En boletas con precio abierto, los pagos de ejemplo son anticipos.
+      const kind = ticket.fields.modality === "open" ? ("advance" as const) : ("payment" as const);
       const gloss = proposeGloss({
+        kind,
         productName: seedProducts.find((product) => product.id === ticket.fields.productId)?.name ?? "",
         unitName: seedUnits.find((unit) => unit.id === businessUnitIdFor(ticket.fields.issuerId, seedIssuers))?.name ?? "",
         tickets: [{ label: ticket.fields.scaleTicket || ticket.code, loadGrams: ticketLoadGrams(ticket.fields), amountCents: total, currency: ticket.fields.currency }],
       });
       return {
         id: `pay-${ticket.id}-${index + 1}`,
+        kind,
         paidOn: spec.paidOn,
         amountCents,
         currency: spec.currency,

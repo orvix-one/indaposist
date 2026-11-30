@@ -10,7 +10,9 @@ import {
   type Payment,
   type PaymentField,
   type AdjustmentInput,
+  type ClosingInput,
   type LoadAdjustment,
+  type PriceClosing,
   type PaymentInput,
   type ReversalInput,
 } from "./types.ts";
@@ -186,10 +188,15 @@ function joinLabels(labels: string[]): string {
  * Glosa propuesta para Contabilidad (provisional, D04): producto, boletas, unidad, toneladas y precio promedio.
  * El precio promedio es la suma de los importes de las boletas dividida por sus toneladas.
  */
-export function proposeGloss(options: { productName: string; unitName: string; tickets: Array<Pick<PayableTicket, "label" | "loadGrams" | "amountCents" | "currency">> }): string {
-  const { productName, unitName, tickets } = options;
+export function proposeGloss(options: {
+  productName: string;
+  unitName: string;
+  tickets: Array<Pick<PayableTicket, "label" | "loadGrams" | "amountCents" | "currency">>;
+  kind?: Payment["kind"];
+}): string {
+  const { productName, unitName, tickets, kind = "payment" } = options;
   const labels = tickets.map((ticket) => ticket.label);
-  const parts = [`Compra de ${productName || "grano"}`, `${labels.length === 1 ? "boleta" : "boletas"} ${joinLabels(labels)}`];
+  const parts = [`${kind === "advance" ? "Anticipo por compra" : "Compra"} de ${productName || "grano"}`, `${labels.length === 1 ? "boleta" : "boletas"} ${joinLabels(labels)}`];
   if (unitName) parts.push(unitName);
   const complete = tickets.length > 0 && tickets.every((ticket) => ticket.loadGrams !== null && ticket.amountCents !== null);
   if (complete) {
@@ -265,15 +272,74 @@ function toGrams(quantity: bigint, unit: PayableTicket["unit"]): bigint {
   return unit === "t" ? quantity * 1000n : quantity;
 }
 
-/** La boleta con un ajuste aplicado: carga e importe recalculados con su precio. */
+/** Precio por unidad vigente: el de la boleta o, si se cerró, el final más el bono. */
+export function effectivePrice(ticket: Pick<PayableTicket, "unitPriceCents" | "closing">): bigint | null {
+  return ticket.closing ? ticket.closing.finalPriceCents + ticket.closing.bonusCents : ticket.unitPriceCents;
+}
+
+/** Recalcula carga e importe con el precio vigente y la carga ajustada, si las hay. */
+function recompute(ticket: PayableTicket): PayableTicket {
+  const price = effectivePrice(ticket);
+  const quantity = ticket.adjustment?.quantity ?? ticket.baseQuantity;
+  if (price === null || quantity === null || (!ticket.adjustment && !ticket.closing)) return ticket;
+  return { ...ticket, loadGrams: toGrams(quantity, ticket.unit), amountCents: productToCents(quantity, 3, price, 2) };
+}
+
+/** La boleta con un ajuste del líquido pagable aplicado. */
 export function applyAdjustment(ticket: PayableTicket, adjustment: LoadAdjustment | undefined): PayableTicket {
   if (!adjustment || ticket.unitPriceCents === null) return ticket;
-  return {
-    ...ticket,
-    adjustment,
-    loadGrams: toGrams(adjustment.quantity, ticket.unit),
-    amountCents: productToCents(adjustment.quantity, 3, ticket.unitPriceCents, 2),
-  };
+  return recompute({ ...ticket, adjustment });
+}
+
+/** La boleta con su cierre de precio aplicado. */
+export function applyClosing(ticket: PayableTicket, closing: PriceClosing | undefined): PayableTicket {
+  if (!closing) return ticket;
+  return recompute({ ...ticket, closing });
+}
+
+/** Cierre vigente de una boleta: el más reciente. */
+export function effectiveClosing(ticketId: string, closings: PriceClosing[]): PriceClosing | undefined {
+  return closings.filter((closing) => closing.ticketId === ticketId).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+}
+
+/** Importe estimado: precio abierto todavía sin cerrar. */
+export function isEstimated(ticket: Pick<PayableTicket, "priceOpen" | "closing">): boolean {
+  return ticket.priceOpen && !ticket.closing;
+}
+
+/** Referencia del anticipo (40–60 % del importe estimado), solo informativa. */
+export function advanceReference(ticket: Pick<PayableTicket, "amountCents">): { min: bigint; max: bigint } | null {
+  if (ticket.amountCents === null) return null;
+  return { min: divideRounded(ticket.amountCents * 40n, 100n), max: divideRounded(ticket.amountCents * 60n, 100n) };
+}
+
+export type ClosingValidation =
+  | { ok: true; finalPriceCents: bigint; bonusCents: bigint; amountCents: bigint }
+  | { ok: false; errors: Partial<Record<keyof ClosingInput | "form", string>> };
+
+/** Valida el cierre de precio de una boleta con precio abierto (provisional, D04). `paidCents` es lo ya pagado. */
+export function validateClosing(input: ClosingInput, ticket: PayableTicket, paidCents: bigint, today: string): ClosingValidation {
+  if (!ticket.approved) return { ok: false, errors: { form: "Solo se cierra el precio de boletas aprobadas." } };
+  if (!ticket.priceOpen) return { ok: false, errors: { form: "La boleta tiene precio cerrado desde su registro." } };
+  const quantity = ticket.adjustment?.quantity ?? ticket.baseQuantity;
+  if (quantity === null) return { ok: false, errors: { form: "La boleta no tiene carga para calcular el importe." } };
+
+  const errors: Partial<Record<keyof ClosingInput | "form", string>> = {};
+  const finalPriceCents = parseScaled(input.finalPrice, 2);
+  if (input.finalPrice.trim() === "") errors.finalPrice = "Indica el precio final.";
+  else if (finalPriceCents === null) errors.finalPrice = "Número no válido (hasta 2 decimales).";
+  else if (finalPriceCents === 0n) errors.finalPrice = "Debe ser mayor que cero.";
+  const bonusCents = input.bonus.trim() === "" ? 0n : parseScaled(input.bonus, 2);
+  if (bonusCents === null) errors.bonus = "Número no válido (hasta 2 decimales).";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.closedOn)) errors.closedOn = "Indica la fecha del cierre.";
+  else if (input.closedOn > today) errors.closedOn = "La fecha no puede ser posterior a hoy.";
+
+  if (Object.keys(errors).length > 0 || finalPriceCents === null || bonusCents === null) return { ok: false, errors };
+  const amountCents = productToCents(quantity, 3, finalPriceCents + bonusCents, 2);
+  if (amountCents < paidCents) {
+    return { ok: false, errors: { finalPrice: `Con ese precio el importe (${formatMoney(amountCents, ticket.currency)}) queda por debajo de lo pagado (${formatMoney(paidCents, ticket.currency)}).` } };
+  }
+  return { ok: true, finalPriceCents, bonusCents, amountCents };
 }
 
 export type AdjustmentValidation = { ok: true; quantity: bigint } | { ok: false; errors: Partial<Record<keyof AdjustmentInput, string>> };

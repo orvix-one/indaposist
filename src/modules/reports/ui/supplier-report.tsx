@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { businessUnitIdFor, campaignLabel, useCatalogs } from "@/modules/catalogs";
 import { QUALITY_KEYS, formatBusinessDate, formatKg, parseDecimal, qualityLabels, useSuppliers, useTickets } from "@/modules/intake";
-import { obligationStatusMeta, paymentMethodLabels, usePayments } from "@/modules/purchasing";
+import { isEstimated, obligationStatusMeta, paymentMethodLabels, usePayments } from "@/modules/purchasing";
 import { CURRENCIES, formatMoney, formatRate } from "@/shared/money";
 import { Button, Card, EmptyState, Field, Input, Select, buttonClass } from "@/shared/ui";
 import { filterHistory, summarizeHistory, type HistoryFilter, type HistoryTicket } from "../domain/history";
@@ -273,6 +273,8 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                       <td className={styles.num}>{formatKg(history.liquidKg)}</td>
                       <td className={styles.num}>
                         {history.amountCents === null ? "—" : formatMoney(history.amountCents, history.currency)}
+                        {isEstimated(payable) && <span className={styles.sub}>Estimado (precio abierto)</span>}
+                        {payable.closing && <span className={styles.sub}>Precio cerrado</span>}
                         {payable.adjustment && <span className={styles.sub}>Descuento ajustado al pagar</span>}
                       </td>
                       <td className={styles.num}>{formatMoney(history.paidCents, history.currency)}</td>
@@ -312,6 +314,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                           <span className={styles.sub}>{payment.gloss}</span>
                         </td>
                         <td>
+                          {payment.kind === "advance" ? "Anticipo · " : ""}
                           {paymentMethodLabels[payment.method]}
                           <span className={styles.sub}>{payment.bank}</span>
                           {payment.reversal && (

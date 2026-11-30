@@ -6,6 +6,10 @@ export type { Currency };
 export const PAYMENT_METHODS = ["transfer", "qr", "check", "deposit", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/** Concepto del pago: un pago a cuenta del importe o un anticipo de una boleta con precio abierto (IND-03.06). */
+export const PAYMENT_KINDS = ["payment", "advance"] as const;
+export type PaymentKind = (typeof PAYMENT_KINDS)[number];
+
 export type Receipt = {
   name: string;
   kind: "pdf" | "image";
@@ -26,6 +30,7 @@ export type ReversalInput = { reversedOn: string; reason: string };
 /** Pago registrado: un comprobante que cubre una o varias boletas. Importes en centavos; tipo de cambio en Bs por USD con 4 decimales. */
 export type Payment = {
   id: string;
+  kind: PaymentKind;
   paidOn: string;
   amountCents: bigint;
   currency: Currency;
@@ -50,6 +55,7 @@ export type Payment = {
 
 /** Lo que el formulario envía, tal como lo escribió la persona. */
 export type PaymentInput = {
+  kind: PaymentKind;
   paidOn: string;
   amount: string;
   currency: Currency;
@@ -63,7 +69,7 @@ export type PaymentInput = {
   receipt: Receipt | null;
 };
 
-export type PaymentField = Exclude<keyof PaymentInput, "notes">;
+export type PaymentField = Exclude<keyof PaymentInput, "notes" | "kind">;
 
 /** Estado de pago: abierta sin pagos, abierta con pago parcial o cerrada. */
 export type ObligationStatus = "pending" | "partial" | "paid";
@@ -97,6 +103,21 @@ export type LoadAdjustment = {
 
 export type AdjustmentInput = { quantity: string; reason: string };
 
+/** Cierre del precio de una boleta con precio abierto (IND-03.06). Precios por unidad de la carga, en centavos de la moneda de la boleta. */
+export type PriceClosing = {
+  id: string;
+  ticketId: string;
+  finalPriceCents: bigint;
+  bonusCents: bigint;
+  previousPriceCents: bigint;
+  closedOn: string;
+  notes: string;
+  closedBy: string;
+  recordedAt: string;
+};
+
+export type ClosingInput = { finalPrice: string; bonus: string; closedOn: string; notes: string };
+
 export type PayableTicket = {
   id: string;
   supplierId: string;
@@ -121,6 +142,10 @@ export type PayableTicket = {
   baseAmountCents: bigint | null;
   /** Ajuste vigente, si lo hay. */
   adjustment?: LoadAdjustment;
+  /** Modalidad de precio abierta: el importe es estimado hasta el cierre. */
+  priceOpen: boolean;
+  /** Cierre de precio vigente, si lo hay. */
+  closing?: PriceClosing;
 };
 
 export type PayableEntry = { ticket: PayableTicket; obligation: Obligation | null };

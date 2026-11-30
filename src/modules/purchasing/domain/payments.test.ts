@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  advanceReference,
   allocateOldestFirst,
+  applyClosing,
+  isEstimated,
+  validateClosing,
   applyAdjustment,
   effectiveAdjustment,
   validateAdjustment,
@@ -37,6 +41,7 @@ function ticket(overrides: Partial<PayableTicket> = {}): PayableTicket {
     netQuantity: 10_500n,
     unitPriceCents: 10_000n,
     baseAmountCents: 1_000_000n,
+    priceOpen: false,
     ...overrides,
   };
 }
@@ -47,6 +52,7 @@ const usdTicket = ticket({ id: "bl-2", currency: "USD", label: "0048002" });
 function payment(ticketId: string, appliedCents: bigint, extra: Partial<Payment> = {}): Payment {
   return {
     id: `p-${ticketId}-${appliedCents}`,
+    kind: "payment",
     paidOn: "2026-11-27",
     amountCents: appliedCents,
     currency: "BOB",
@@ -69,6 +75,7 @@ function payment(ticketId: string, appliedCents: bigint, extra: Partial<Payment>
 
 function input(overrides: Partial<PaymentInput> = {}): PaymentInput {
   return {
+    kind: "payment",
     paidOn: "2026-11-28",
     amount: "4.000,00",
     currency: "BOB",
@@ -323,5 +330,45 @@ describe("ajuste del líquido pagable", () => {
   it("un ajuste posterior reemplaza al anterior", () => {
     const later = { ...adjustment, id: "aj-2", paymentId: "p-2", quantity: 27_200n, recordedAt: "2026-11-30T12:00:00Z" };
     assert.equal(effectiveAdjustment("bl-1", [adjustment, later], [{ id: "p-1" }, { id: "p-2" }])?.id, "aj-2");
+  });
+});
+
+describe("anticipo y cierre de precio abierto", () => {
+  // 26,970 t con precio abierto estimado en Bs 2.150,00/t: Bs 57.985,50.
+  const open = ticket({ priceOpen: true, baseQuantity: 26_970n, netQuantity: 27_450n, unitPriceCents: 215_000n, amountCents: 5_798_550n, baseAmountCents: 5_798_550n });
+  const advance = payment("bl-1", 2_319_420n, { kind: "advance" });
+
+  it("el importe es estimado hasta el cierre y el anticipo de referencia va del 40 al 60 %", () => {
+    assert.equal(isEstimated(open), true);
+    assert.deepEqual(advanceReference(open), { min: 2_319_420n, max: 3_479_130n });
+  });
+
+  it("cerrar a Bs 2.200/t con bono de Bs 20/t recalcula el importe y el saldo descuenta el anticipo", () => {
+    const result = validateClosing({ finalPrice: "2.200", bonus: "20", closedOn: "2026-11-28", notes: "" }, open, advance.appliedCents, TODAY);
+    assert.deepEqual(result, { ok: true, finalPriceCents: 220_000n, bonusCents: 2_000n, amountCents: 5_987_340n });
+    const closed = applyClosing(open, { id: "c-1", ticketId: "bl-1", finalPriceCents: 220_000n, bonusCents: 2_000n, previousPriceCents: 215_000n, closedOn: "2026-11-28", notes: "", closedBy: "x", recordedAt: "2026-11-28T10:00:00Z" });
+    assert.equal(isEstimated(closed), false);
+    assert.equal(obligationFor(closed, [advance])?.balanceCents, 3_667_920n);
+  });
+
+  it("combina el cierre con un ajuste del líquido pagable", () => {
+    const closing = { id: "c-1", ticketId: "bl-1", finalPriceCents: 220_000n, bonusCents: 0n, previousPriceCents: 215_000n, closedOn: "2026-11-28", notes: "", closedBy: "x", recordedAt: "2026-11-28T10:00:00Z" };
+    const adjustment = { id: "aj-1", ticketId: "bl-1", paymentId: "p-1", quantity: 27_450n, previousQuantity: 26_970n, reason: "Afinidad", adjustedBy: "x", recordedAt: "2026-11-28T11:00:00Z" };
+    const both = applyAdjustment(applyClosing(open, closing), adjustment);
+    assert.equal(both.amountCents, 6_039_000n);
+  });
+
+  it("rechaza un cierre por debajo de lo pagado, sin precio o en boletas de precio cerrado", () => {
+    const below = validateClosing({ finalPrice: "500", bonus: "", closedOn: "2026-11-28", notes: "" }, open, 2_319_420n, TODAY);
+    assert.ok(!below.ok && below.errors.finalPrice?.includes("por debajo de lo pagado"));
+    const empty = validateClosing({ finalPrice: "", bonus: "x", closedOn: "", notes: "" }, open, 0n, TODAY);
+    assert.ok(!empty.ok && empty.errors.finalPrice && empty.errors.bonus && empty.errors.closedOn);
+    const closedPrice = validateClosing({ finalPrice: "2.200", bonus: "", closedOn: "2026-11-28", notes: "" }, { ...open, priceOpen: false }, 0n, TODAY);
+    assert.ok(!closedPrice.ok && closedPrice.errors.form);
+  });
+
+  it("la glosa de un anticipo lo indica", () => {
+    const gloss = proposeGloss({ productName: "Soya en grano", unitName: "San Julián", kind: "advance", tickets: [{ label: "0048001", loadGrams: null, amountCents: 1n, currency: "BOB" }] });
+    assert.equal(gloss, "Anticipo por compra de Soya en grano, boleta 0048001, San Julián");
   });
 });

@@ -10,7 +10,7 @@ import type { Ticket } from "@/modules/intake";
 import { CURRENCIES, currencySymbol, formatMoney, type Currency } from "@/shared/money";
 import { Button, Field, FileDropzone, FormGrid, Input, Select, Textarea, cx, formLayout } from "@/shared/ui";
 import { proposeGloss } from "../domain/payments";
-import { PAYMENT_METHODS, type PayableTicket, type PaymentField, type PaymentInput, type PaymentMethod, type Receipt } from "../domain/types";
+import { PAYMENT_METHODS, type PayableTicket, type PaymentField, type PaymentInput, type PaymentKind, type PaymentMethod, type Receipt } from "../domain/types";
 import { paymentMethodLabels } from "./labels";
 import { todayInLaPaz } from "./payments-store";
 import styles from "./purchasing.module.css";
@@ -29,8 +29,9 @@ async function sha256(file: File): Promise<string> {
 export function useProposedGloss() {
   const { products, units } = useCatalogs();
   return useCallback(
-    (rows: Array<{ ticket: Ticket; payable: PayableTicket }>) =>
+    (rows: Array<{ ticket: Ticket; payable: PayableTicket }>, kind: PaymentKind = "payment") =>
       proposeGloss({
+        kind,
         productName: products.find((product) => product.id === rows[0]?.ticket.fields.productId)?.name ?? "",
         unitName: units.find((unit) => unit.id === rows[0]?.payable.unitId)?.name ?? "",
         tickets: rows.map((row) => row.payable),
@@ -39,8 +40,9 @@ export function useProposedGloss() {
   );
 }
 
-export function usePaymentForm(currency: Currency, gloss: string) {
+export function usePaymentForm(currency: Currency, gloss: string, kind: PaymentKind = "payment") {
   const [input, setInput] = useState<PaymentInput>(() => ({
+    kind,
     paidOn: todayInLaPaz(),
     amount: "",
     currency,
@@ -95,6 +97,8 @@ export function PaymentFields({
   targetCurrency,
   target,
   onRegenerateGloss,
+  onKindChange,
+  advanceHint,
 }: {
   input: PaymentInput;
   patch: (values: Partial<PaymentInput>) => void;
@@ -108,10 +112,33 @@ export function PaymentFields({
   /** «la boleta» o «las boletas», para los textos. */
   target: string;
   onRegenerateGloss?: () => void;
+  /** Al cambiar el concepto, por ejemplo para volver a proponer la glosa. */
+  onKindChange?: (kind: PaymentKind) => void;
+  /** Referencia del anticipo, si la boleta tiene precio abierto. */
+  advanceHint?: string;
 }) {
   const converts = input.currency !== targetCurrency;
   return (
     <FormGrid>
+      <Field
+        label="Concepto"
+        htmlFor="pay-kind"
+        className={formLayout.span2}
+        hint={input.kind === "advance" ? (advanceHint ?? "Pago a cuenta antes de cerrar el precio.") : undefined}
+      >
+        <Select
+          id="pay-kind"
+          value={input.kind}
+          onChange={(event) => {
+            const kind = event.target.value as PaymentKind;
+            patch({ kind });
+            onKindChange?.(kind);
+          }}
+        >
+          <option value="payment">Pago</option>
+          <option value="advance">Anticipo</option>
+        </Select>
+      </Field>
       <Field label="Fecha del pago" htmlFor="pay-date" error={errors.paidOn}>
         <Input id="pay-date" type="date" value={input.paidOn} max={todayInLaPaz()} invalid={Boolean(errors.paidOn)} onChange={(event) => patch({ paidOn: event.target.value })} />
       </Field>

@@ -6,6 +6,7 @@ import { ArrowUpToLine } from "lucide-react";
 import { formatBusinessDate } from "@/modules/intake";
 import { formatMoney, formatScaled, parseScaled, productToCents } from "@/shared/money";
 import { Button, Field, Input, Switch, Textarea, cx } from "@/shared/ui";
+import { effectivePrice } from "../domain/payments";
 import type { AdjustmentInput, PayableTicket } from "../domain/types";
 import styles from "./purchasing.module.css";
 
@@ -13,10 +14,11 @@ const quantityText = (value: bigint | null, unit: string) => (value === null ? "
 
 /** Importe que quedaría con el ajuste escrito, si el valor es válido y está en rango. */
 export function previewAdjustedAmount(ticket: PayableTicket, draft: AdjustmentInput | null): bigint | null {
-  if (!draft || ticket.unitPriceCents === null || ticket.baseQuantity === null || ticket.netQuantity === null) return null;
+  const price = effectivePrice(ticket);
+  if (!draft || price === null || ticket.baseQuantity === null || ticket.netQuantity === null) return null;
   const quantity = parseScaled(draft.quantity, 3);
   if (quantity === null || quantity < ticket.baseQuantity || quantity > ticket.netQuantity) return null;
-  return productToCents(quantity, 3, ticket.unitPriceCents, 2);
+  return productToCents(quantity, 3, price, 2);
 }
 
 /** Nota del ajuste vigente de una boleta, para mostrar junto al importe. */
