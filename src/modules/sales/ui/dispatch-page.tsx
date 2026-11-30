@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Plus, Trash2, Truck } from "lucide-react";
+import { Banknote, CircleCheck, Plus, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -46,7 +46,7 @@ import {
   type DispatchLine,
 } from "../domain/dispatch";
 import { CUSTOMERS_ROUTE } from "./customers-list";
-import { DISPATCHES_ROUTE, dispatchStatusMeta, dispatchTitle, formatDate, formatTonnes, receivableStatusMeta } from "./labels";
+import { COLLECTIONS_ROUTE, DISPATCHES_ROUTE, collectionMethodLabels, dispatchStatusMeta, dispatchTitle, formatDate, formatTonnes, receivableStatusMeta } from "./labels";
 import { todayInLaPaz, useSales } from "./sales-store";
 import styles from "./sales.module.css";
 
@@ -378,7 +378,10 @@ function LineError({ message }: { message?: string }) {
 }
 
 function DispatchDetail({ record, confirmed }: { record: Dispatch; confirmed?: boolean }) {
-  const { customers, receivables } = useSales();
+  const { customers, receivables, collections } = useSales();
+  const applied = collections
+    .flatMap((collection) => collection.applications.filter((row) => row.dispatchId === record.id).map((row) => ({ collection, appliedCents: row.appliedCents })))
+    .sort((a, b) => a.collection.receivedOn.localeCompare(b.collection.receivedOn));
   const { products } = useCatalogs();
   const customer = customers.find((row) => row.id === record.customerId);
   const receivable = receivables.find((row) => row.dispatchId === record.id);
@@ -427,6 +430,31 @@ function DispatchDetail({ record, confirmed }: { record: Dispatch; confirmed?: b
               </dl>
             )}
           </CardBody>
+          {applied.length > 0 && (
+            <Table>
+              <THead>
+                <tr>
+                  <Th>Cobro</Th>
+                  <Th>Método</Th>
+                  <Th numeric>Aplicado a este despacho</Th>
+                </tr>
+              </THead>
+              <TBody>
+                {applied.map(({ collection, appliedCents }) => (
+                  <tr key={collection.id}>
+                    <Td>
+                      <Link href={`${COLLECTIONS_ROUTE}/${collection.id}`}>{formatDate(collection.receivedOn)}</Link>
+                      {collection.annulment && <span className={styles.annulNote}>Anulado: {collection.annulment.reason}</span>}
+                    </Td>
+                    <Td muted>{collectionMethodLabels[collection.method]}</Td>
+                    <Td numeric className={collection.annulment ? styles.annulledAmount : styles.strong}>
+                      {formatMoney(appliedCents, record.currency)}
+                    </Td>
+                  </tr>
+                ))}
+              </TBody>
+            </Table>
+          )}
         </Card>
 
         <Card>
@@ -496,7 +524,12 @@ function DispatchDetail({ record, confirmed }: { record: Dispatch; confirmed?: b
 /** Sección de la ficha del cliente: saldo por moneda y sus despachos. */
 export function CustomerDispatches({ customerId }: { customerId: string }) {
   const router = useRouter();
-  const { dispatches, receivables } = useSales();
+  const { dispatches, receivables, collections } = useSales();
+  const ownCollections = collections.filter((row) => row.customerId === customerId).sort((a, b) => b.receivedOn.localeCompare(a.receivedOn) || b.recordedAt.localeCompare(a.recordedAt));
+  const titleOf = (dispatchId: string) => {
+    const dispatch = dispatches.find((row) => row.id === dispatchId);
+    return dispatch ? dispatchTitle(dispatch) : dispatchId;
+  };
   const own = dispatches.filter((row) => row.customerId === customerId).sort((a, b) => (b.dispatchedOn || b.createdAt).localeCompare(a.dispatchedOn || a.createdAt));
   const open = receivables.filter((row) => row.customerId === customerId && row.status !== "collected");
   const balance = (currency: Currency) => open.filter((row) => row.currency === currency).reduce((sum, row) => sum + row.balanceCents, 0n);
@@ -508,10 +541,16 @@ export function CustomerDispatches({ customerId }: { customerId: string }) {
           title="Despachos y saldo"
           description={`Por cobrar: ${formatMoney(balance("BOB"), "BOB")} · ${formatMoney(balance("USD"), "USD")} en ${open.length} despacho${open.length === 1 ? "" : "s"}.`}
           actions={
-            <Link href={`${DISPATCHES_ROUTE}/nuevo?cliente=${customerId}`} className={buttonClass({ size: "sm" })}>
-              <Plus aria-hidden />
-              Nuevo despacho
-            </Link>
+            <>
+              <Link href={`${COLLECTIONS_ROUTE}/registrar?cliente=${customerId}`} className={buttonClass({ size: "sm" })}>
+                <Banknote aria-hidden />
+                Registrar cobro
+              </Link>
+              <Link href={`${DISPATCHES_ROUTE}/nuevo?cliente=${customerId}`} className={buttonClass({ size: "sm" })}>
+                <Plus aria-hidden />
+                Nuevo despacho
+              </Link>
+            </>
           }
         />
         {own.length === 0 ? (
@@ -558,6 +597,38 @@ export function CustomerDispatches({ customerId }: { customerId: string }) {
           </Table>
         )}
       </Card>
+      {ownCollections.length > 0 && (
+        <Card>
+          <CardHeader title="Cobros" description="Abonos del cliente, del más reciente al más antiguo." />
+          <Table>
+            <THead>
+              <tr>
+                <Th>Fecha</Th>
+                <Th>Método</Th>
+                <Th numeric>Importe</Th>
+                <Th>Aplicado a</Th>
+              </tr>
+            </THead>
+            <TBody>
+              {ownCollections.map((collection) => (
+                <tr key={collection.id}>
+                  <Td>
+                    <Link href={`${COLLECTIONS_ROUTE}/${collection.id}`} className={styles.rowLink}>
+                      {formatDate(collection.receivedOn)}
+                    </Link>
+                    {collection.annulment && <span className={styles.annulNote}>Anulado: {collection.annulment.reason}</span>}
+                  </Td>
+                  <Td muted>{collectionMethodLabels[collection.method]}</Td>
+                  <Td numeric className={collection.annulment ? styles.annulledAmount : styles.strong}>
+                    {formatMoney(collection.amountCents, collection.currency)}
+                  </Td>
+                  <Td muted>{collection.applications.map((row) => titleOf(row.dispatchId)).join(", ")}</Td>
+                </tr>
+              ))}
+            </TBody>
+          </Table>
+        </Card>
+      )}
     </div>
   );
 }
