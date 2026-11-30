@@ -4,10 +4,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createMemoryRepository } from "@/modules/catalogs";
-import { cleanSupplier, validateSupplier, type Supplier, type SupplierField, type SupplierInput } from "../domain/supplier";
+import { cleanSupplier, validateSupplier, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
 import { seedSuppliers } from "../mock/supplier-seed";
 
-export type SupplierSaveResult = { ok: true; row: Supplier } | { ok: false; errors: Partial<Record<SupplierField, string>> };
+export type SupplierSaveResult = { ok: true; row: Supplier } | { ok: false; errors: SupplierErrors };
 
 type SuppliersContextValue = {
   suppliers: Supplier[];

@@ -3,3 +3,115 @@
   gap: var(--space-5);
   padding: var(--space-6) var(--space-5);
 }
+
+.documentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.documentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentLink svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.documentChosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.missing {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.rauList {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rauItem {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.rauItem[data-status="exceeded"] {
+  border-color: var(--color-danger-border);
+}
+
+.rauItemHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rauTitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.rauUsage {
+  display: grid;
+  gap: var(--space-1-5);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.rauToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-success-solid);
+}
+
+.meter[data-status="near"] span {
+  background: var(--color-warning-solid);
+}
+
+.meter[data-status="exceeded"] span {
+  background: var(--color-danger-solid);
+}

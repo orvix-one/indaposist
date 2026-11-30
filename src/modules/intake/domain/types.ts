@@ -51,6 +51,8 @@ export type TicketFields = {
   weighedAt: string;
   owner: string;
   supplierId: string;
+  /** RAU del proveedor al que se carga la compra (IND-02.16). Vacío: el único RAU del proveedor, o sin asignar. */
+  rauId: string;
   origin: string;
   driver: string;
   driverId: string;
