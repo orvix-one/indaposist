@@ -64,6 +64,16 @@ Supuestos de Orvix del 30 de noviembre de 2026, a validar con Administración y 
 
 **Aceptación**. Una boleta cerrada con un único pago de Bs 10.000 que se revierte vuelve a quedar abierta con Bs 10.000 de saldo, y el pago sigue en su historial marcado como revertido. Revertir un pago de dos boletas devuelve a cada una lo que se le había aplicado. Una reversión sin motivo, o de un pago ya revertido, se rechaza.
 
+### Ajuste del líquido pagable
+
+Pedido de Orvix del 30 de noviembre de 2026 para un caso excepcional que se define al pagar.
+
+- Al registrar un pago, de una o varias boletas, Administración puede quitar o reducir el descuento por calidad de una boleta, por ejemplo por afinidad con el proveedor. Lo hace aumentando su líquido pagable: el valor va de la carga registrada en la boleta hasta su peso neto, en la unidad de la carga, y exige motivo.
+- El importe se recalcula con el precio de la boleta y el saldo descuenta lo ya pagado. La boleta no cambia: el ajuste queda registrado aparte con el valor anterior y el nuevo, motivo, responsable y el pago que lo originó.
+- Si ese pago se revierte, el ajuste deja de aplicarse. Un ajuste posterior reemplaza al anterior. Queda por definir quién autoriza el ajuste (D05).
+
+**Aceptación**. Una boleta con carga de 26,970 t, neto de 27,450 t y precio de Bs 2.150,00/t (importe Bs 57.985,50) ajustada a 27,450 t pasa a Bs 59.017,50 y su saldo sube Bs 1.032,00. Un valor menor a la carga registrada o mayor al neto, o sin motivo, se rechaza. Al revertir el pago que lo originó, el importe vuelve a Bs 57.985,50.
+
 ### Pendiente de validar (D04)
 
 - La modalidad comercial es abierta o cerrada. La abierta admite anticipos y cierre posterior según reglas de Administración. Bonos y ajustes se registran como conceptos explícitos. La moneda, tasa aplicada, valor, fecha y versión de la regla quedan asociados a la liquidación o pago que los usa.
