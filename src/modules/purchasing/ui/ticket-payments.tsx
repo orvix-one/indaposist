@@ -22,10 +22,11 @@ import {
   Th,
 } from "@/shared/ui";
 import { appliedTo, coversTicket, paymentBlocker, previewApplied } from "../domain/payments";
-import type { Obligation } from "../domain/types";
+import type { Obligation, Payment } from "../domain/types";
 import { obligationStatusMeta, paymentMethodLabels } from "./labels";
 import { PaymentFields, usePaymentForm, useProposedGloss } from "./payment-form";
 import { usePayments, type PayableRow } from "./payments-store";
+import { ReversalDialog, ReversalNote, ReversedBadge } from "./reversal";
 import styles from "./purchasing.module.css";
 
 /** Sección de pagos de una boleta: resumen, historial y registro. Solo aparece en boletas aprobadas. */
@@ -33,6 +34,8 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
   const { rows, payments } = usePayments();
   const [open, setOpen] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [reversing, setReversing] = useState<Payment | null>(null);
+  const [reversed, setReversed] = useState(false);
   const row = rows.find((item) => item.ticket.id === ticketId);
   if (!row || !row.payable.approved) return null;
 
@@ -55,6 +58,7 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
               onClick={() => {
                 setOpen(true);
                 setRegistered(false);
+                setReversed(false);
               }}
             >
               Registrar pago
@@ -66,6 +70,11 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
         {registered && (
           <Alert tone="success" title="Pago registrado">
             {obligation?.status === "paid" ? "La boleta quedó cerrada." : "El saldo se actualizó."}
+          </Alert>
+        )}
+        {reversed && (
+          <Alert tone="warning" title="Pago revertido">
+            Quedó en el historial y dejó de contar en lo pagado. Registra el pago correcto si corresponde.
           </Alert>
         )}
         {obligation ? (
@@ -100,6 +109,9 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
               <Th numeric>Aplicado</Th>
               <Th>Método</Th>
               <Th>Comprobante</Th>
+              <Th shrink>
+                <span className="sr-only">Acciones</span>
+              </Th>
             </tr>
           </THead>
           <TBody>
@@ -107,11 +119,12 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
               <tr key={payment.id}>
                 <Td>
                   <CellStack primary={formatBusinessDate(payment.paidOn)} secondary={payment.responsible} />
+                  <ReversedBadge payment={payment} />
                 </Td>
-                <Td numeric>
+                <Td numeric className={payment.reversal ? styles.reversedAmount : undefined}>
                   <CellStack primary={formatMoney(payment.amountCents, payment.currency)} secondary={`T. c. ${formatRate(payment.rate)}`} />
                 </Td>
-                <Td numeric className={styles.strong}>
+                <Td numeric className={payment.reversal ? styles.reversedAmount : styles.strong}>
                   <CellStack
                     primary={formatMoney(appliedTo(payment, ticketId), payable.currency)}
                     secondary={payment.allocations.length > 1 ? `de un pago a ${payment.allocations.length} boletas` : undefined}
@@ -120,6 +133,7 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
                 <Td>
                   <CellStack primary={paymentMethodLabels[payment.method]} secondary={`${payment.bank} · ${payment.account}`} />
                   <span className={styles.gloss}>{payment.gloss}</span>
+                  <ReversalNote payment={payment} />
                 </Td>
                 <Td>
                   <a href={payment.receipt.url} target="_blank" rel="noreferrer" className={styles.receiptLink} title={payment.receipt.name}>
@@ -127,10 +141,28 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
                     Ver
                   </a>
                 </Td>
+                <Td shrink>
+                  {!payment.reversal && currentUser.canReversePayments && (
+                    <Button size="sm" variant="ghost" onClick={() => setReversing(payment)}>
+                      Revertir
+                    </Button>
+                  )}
+                </Td>
               </tr>
             ))}
           </TBody>
         </Table>
+      )}
+      {reversing && (
+        <ReversalDialog
+          payment={reversing}
+          onClose={() => setReversing(null)}
+          onReversed={() => {
+            setReversing(null);
+            setRegistered(false);
+            setReversed(true);
+          }}
+        />
       )}
       {open && obligation && (
         <PaymentDialog

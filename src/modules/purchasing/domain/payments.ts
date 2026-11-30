@@ -10,11 +10,16 @@ import {
   type Payment,
   type PaymentField,
   type PaymentInput,
+  type ReversalInput,
 } from "./types.ts";
 
 /** Lo que un pago aplicó a una boleta (0 si no la cubre). */
 export function appliedTo(payment: Pick<Payment, "allocations">, ticketId: string): bigint {
   return payment.allocations.filter((allocation) => allocation.ticketId === ticketId).reduce((sum, allocation) => sum + allocation.appliedCents, 0n);
+}
+
+export function isReversed(payment: Pick<Payment, "reversal">): boolean {
+  return payment.reversal !== undefined;
 }
 
 export function coversTicket(payment: Pick<Payment, "allocations">, ticketId: string): boolean {
@@ -23,7 +28,8 @@ export function coversTicket(payment: Pick<Payment, "allocations">, ticketId: st
 
 export function obligationFor(ticket: Pick<PayableTicket, "id" | "currency" | "amountCents">, payments: Payment[]): Obligation | null {
   if (ticket.amountCents === null) return null;
-  const paidCents = payments.reduce((sum, payment) => sum + appliedTo(payment, ticket.id), 0n);
+  // Un pago revertido sigue en el historial pero no cuenta en lo pagado.
+  const paidCents = payments.filter((payment) => !isReversed(payment)).reduce((sum, payment) => sum + appliedTo(payment, ticket.id), 0n);
   const balanceCents = ticket.amountCents - paidCents;
   return {
     ticketId: ticket.id,
@@ -229,4 +235,17 @@ export function supplierAccount(supplierId: string, tickets: PayableTicket[], pa
       .filter((payment) => payment.allocations.some((allocation) => ids.has(allocation.ticketId)))
       .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.recordedAt.localeCompare(a.recordedAt)),
   };
+}
+
+export type ReversalValidation = { ok: true } | { ok: false; errors: Partial<Record<keyof ReversalInput | "form", string>> };
+
+/** Valida la reversión total de un pago (provisional, D04): fecha entre el pago y hoy, y motivo. */
+export function validateReversal(input: ReversalInput, payment: Pick<Payment, "paidOn" | "reversal">, today: string): ReversalValidation {
+  if (isReversed(payment)) return { ok: false, errors: { form: "El pago ya está revertido." } };
+  const errors: Partial<Record<keyof ReversalInput, string>> = {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.reversedOn)) errors.reversedOn = "Indica la fecha de la reversión.";
+  else if (input.reversedOn < payment.paidOn) errors.reversedOn = "No puede ser anterior a la fecha del pago.";
+  else if (input.reversedOn > today) errors.reversedOn = "La fecha no puede ser posterior a hoy.";
+  if (input.reason.trim().length < 5) errors.reason = "Explica el motivo de la reversión.";
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true };
 }

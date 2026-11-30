@@ -18,6 +18,11 @@ export type Receipt = {
 /** Parte de un pago aplicada a una boleta, en la moneda de la boleta. */
 export type Allocation = { ticketId: string; appliedCents: bigint };
 
+/** Reversión total de un pago: el pago queda visible pero deja de contar en lo pagado. */
+export type Reversal = { reversedOn: string; reason: string; reversedBy: string; recordedAt: string };
+
+export type ReversalInput = { reversedOn: string; reason: string };
+
 /** Pago registrado: un comprobante que cubre una o varias boletas. Importes en centavos; tipo de cambio en Bs por USD con 4 decimales. */
 export type Payment = {
   id: string;
@@ -39,6 +44,8 @@ export type Payment = {
   notes: string;
   recordedBy: string;
   recordedAt: string;
+  /** Presente si el pago se revirtió. Los demás datos del pago no cambian. */
+  reversal?: Reversal;
 };
 
 /** Lo que el formulario envía, tal como lo escribió la persona. */

@@ -6,4 +6,5 @@ export const currentUser = {
   canRegisterPhotocopy: true,
   canDecideTickets: true,
   canRegisterPayments: true,
+  canReversePayments: true,
 };
