@@ -87,7 +87,7 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
   const sorted = useMemo(() => sortForAllocation(rows.map((row) => ({ ...row, ticket: row.payable, row }))).map((item) => item.row), [rows]);
   const currency = sorted[0].payable.currency;
   const initialKind = sorted.every((row) => isEstimated(row.payable)) ? "advance" : "payment";
-  const { input, patch, errors, setErrors, attach } = usePaymentForm(currency, propose(sorted, initialKind), initialKind);
+  const { input, patch, errors, setErrors } = usePaymentForm(currency, propose(sorted, initialKind), initialKind);
   const [manual, setManual] = useState<Record<string, string> | null>(null);
   const [allocationErrors, setAllocationErrors] = useState<Record<string, string>>({});
   // Ajustes del líquido pagable que se registran junto con el pago (IND-03.07).
@@ -291,7 +291,6 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
               input={input}
               patch={patch}
               errors={errors}
-              attach={attach}
               applied={applied}
               limitCents={totalBalance}
               targetCurrency={currency}

@@ -30,8 +30,9 @@ export function coversTicket(payment: Pick<Payment, "allocations">, ticketId: st
   return payment.allocations.some((allocation) => allocation.ticketId === ticketId);
 }
 
-export function obligationFor(ticket: Pick<PayableTicket, "id" | "currency" | "amountCents">, payments: Payment[]): Obligation | null {
-  if (ticket.amountCents === null) return null;
+/** Obligación de pago de una boleta. Solo una boleta aprobada y con importe genera obligación. */
+export function obligationFor(ticket: Pick<PayableTicket, "id" | "currency" | "amountCents" | "approved">, payments: Payment[]): Obligation | null {
+  if (!ticket.approved || ticket.amountCents === null) return null;
   // Un pago revertido sigue en el historial pero no cuenta en lo pagado.
   const paidCents = payments.filter((payment) => !isReversed(payment)).reduce((sum, payment) => sum + appliedTo(payment, ticket.id), 0n);
   const balanceCents = ticket.amountCents - paidCents;

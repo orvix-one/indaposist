@@ -233,7 +233,7 @@ function PaymentDialog({
   const { registerPayment } = usePayments();
   const propose = useProposedGloss();
   const initialKind = isEstimated(row.payable) ? "advance" : "payment";
-  const { input, patch, errors, setErrors, attach } = usePaymentForm(obligation.currency, propose([row], initialKind), initialKind);
+  const { input, patch, errors, setErrors } = usePaymentForm(obligation.currency, propose([row], initialKind), initialKind);
   const reference = isEstimated(row.payable) ? advanceReference(row.payable) : null;
   const [adjust, setAdjust] = useState<AdjustmentInput | null>(null);
   const [adjustErrors, setAdjustErrors] = useState<Partial<Record<keyof AdjustmentInput, string>>>({});
@@ -286,7 +286,6 @@ function PaymentDialog({
         input={input}
         patch={patch}
         errors={errors}
-        attach={attach}
         applied={previewApplied(input, obligation)}
         limitCents={balance}
         targetCurrency={obligation.currency}

@@ -31,7 +31,7 @@ type DispatchRow = {
 
 const COLUMNS: Column<DispatchRow>[] = [
   { key: "document", label: "N° de documento", kind: "text", width: 16, value: (row) => row.document },
-  { key: "date", label: "Fecha del despacho", kind: "text", width: 11, value: (row) => row.dispatchedOn },
+  { key: "date", label: "Fecha del despacho", kind: "date", width: 11, value: (row) => row.dispatchedOn },
   { key: "customer", label: "Cliente", kind: "text", width: 30, value: (row) => row.customer },
   { key: "taxId", label: "NIT / CI", kind: "text", width: 16, value: (row) => row.taxId },
   { key: "destination", label: "Destino", kind: "text", width: 24, value: (row) => row.destination },

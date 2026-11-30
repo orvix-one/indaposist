@@ -47,7 +47,8 @@ import {
 } from "../domain/dispatch";
 import { CUSTOMERS_ROUTE } from "./customers-list";
 import { COLLECTIONS_ROUTE, DISPATCHES_ROUTE, collectionMethodLabels, dispatchStatusMeta, dispatchTitle, formatDate, formatTonnes, receivableStatusMeta } from "./labels";
-import { todayInLaPaz, useSales } from "./sales-store";
+import { todayInLaPaz } from "@/shared/dates";
+import { useSales } from "./sales-store";
 import styles from "./sales.module.css";
 
 const CURRENCY_NAMES: Record<Currency, string> = { BOB: "Bolivianos (Bs)", USD: "Dólares ($us)" };

@@ -38,7 +38,7 @@ type PaymentRow = {
 };
 
 const COLUMNS: Column<PaymentRow>[] = [
-  { key: "paidOn", label: "Fecha de pago", kind: "text", width: 11, value: (row) => row.paidOn },
+  { key: "paidOn", label: "Fecha de pago", kind: "date", width: 11, value: (row) => row.paidOn },
   { key: "supplier", label: "Proveedor", kind: "text", width: 30, value: (row) => row.supplier },
   { key: "tickets", label: "Boletas", kind: "text", width: 28, value: (row) => row.tickets },
   { key: "kind", label: "Concepto", kind: "text", width: 10, value: (row) => row.kind },
@@ -53,7 +53,7 @@ const COLUMNS: Column<PaymentRow>[] = [
   { key: "ticketCurrency", label: "Moneda de las boletas", kind: "text", width: 8, value: (row) => row.ticketCurrency },
   { key: "gloss", label: "Glosa", kind: "text", width: 60, value: (row) => row.gloss },
   { key: "state", label: "Estado", kind: "text", width: 10, value: (row) => row.state },
-  { key: "reversedOn", label: "Revertido el", kind: "text", width: 11, value: (row) => row.reversedOn },
+  { key: "reversedOn", label: "Revertido el", kind: "date", width: 11, value: (row) => row.reversedOn },
   { key: "reason", label: "Motivo de la reversión", kind: "text", width: 30, value: (row) => row.reversalReason },
 ];
 

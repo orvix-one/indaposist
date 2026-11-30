@@ -1,4 +1,5 @@
 // Ruta relativa con extensión: los tests de dominio corren con node --test, que no resuelve el alias @/.
+import { normalizeTaxId } from "../../../shared/identifiers.ts";
 import { parseScaled } from "../../../shared/money.ts";
 
 /** Archivo digital de un proveedor (CI, poder o RAU). En memoria la URL es un enlace local del navegador. */
@@ -61,9 +62,7 @@ export function rauErrorKey(rauId: string, field: RauField): SupplierField {
   return `raus.${rauId}.${field}`;
 }
 
-export function normalizeTaxId(value: string): string {
-  return value.toUpperCase().replace(/[\s.\-]/g, "");
-}
+export { normalizeTaxId };
 
 /** El número de RAU sin espacios, guiones ni el prefijo «RAU», para comparar. */
 export function normalizeRau(value: string): string {

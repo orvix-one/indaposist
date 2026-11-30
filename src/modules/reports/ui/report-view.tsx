@@ -80,7 +80,7 @@ export function ReportView<R>({
             <THead>
               <tr>
                 {columns.map((column) => (
-                  <Th key={column.key} numeric={column.kind !== "text"}>
+                  <Th key={column.key} numeric={column.kind !== "text" && column.kind !== "date"}>
                     {column.label}
                   </Th>
                 ))}
@@ -92,7 +92,7 @@ export function ReportView<R>({
                   {columns.map((column, index) => {
                     const text = formatValue(column.kind, column.value(row));
                     return (
-                      <Td key={column.key} numeric={column.kind !== "text"} className={styles.nowrap}>
+                      <Td key={column.key} numeric={column.kind !== "text" && column.kind !== "date"} className={styles.nowrap}>
                         {index === 0 && rowHref ? <Link href={rowHref(row)}>{text}</Link> : text}
                       </Td>
                     );

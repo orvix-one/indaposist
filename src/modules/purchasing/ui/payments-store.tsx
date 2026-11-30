@@ -20,6 +20,7 @@ import {
   type BatchValidation,
   type ReversalValidation,
 } from "../domain/payments";
+import { todayInLaPaz } from "@/shared/dates";
 import { divideRounded, parseScaled } from "@/shared/money";
 import type { AdjustmentInput, ClosingInput, LoadAdjustment, Obligation, PayableTicket, Payment, PaymentInput, PriceClosing, ReversalInput } from "../domain/types";
 import { seedPayments } from "../mock/seed";
@@ -35,7 +36,7 @@ export type RegisterResult =
 type PaymentsContextValue = {
   payments: Payment[];
   rows: PayableRow[];
-  /** Registra un comprobante para una o varias boletas. Sin `manual`, reparte de la más antigua a la más nueva. */
+  /** Ajustes del líquido pagable hechos al pagar (IND-03.07). */
   adjustments: LoadAdjustment[];
   /**
    * Registra un comprobante para una o varias boletas. Sin `manual`, reparte de la más antigua a la más nueva.
@@ -50,10 +51,6 @@ type PaymentsContextValue = {
 };
 
 const PaymentsContext = createContext<PaymentsContextValue | null>(null);
-
-export function todayInLaPaz(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz" }).format(new Date());
-}
 
 /** La boleta vista desde compras, sin ajustes. */
 export function toPayable(ticket: Ticket, issuers: Issuer[]): PayableTicket {

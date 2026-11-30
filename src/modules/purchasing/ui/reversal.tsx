@@ -8,7 +8,8 @@ import { formatBusinessDate, useTickets } from "@/modules/intake";
 import { formatMoney } from "@/shared/money";
 import { Alert, Badge, Button, Dialog, Field, Input, Textarea } from "@/shared/ui";
 import type { Payment, ReversalInput } from "../domain/types";
-import { todayInLaPaz, usePayments } from "./payments-store";
+import { todayInLaPaz } from "@/shared/dates";
+import { usePayments } from "./payments-store";
 import styles from "./purchasing.module.css";
 
 /** Texto corto de una reversión para mostrar debajo del pago. */

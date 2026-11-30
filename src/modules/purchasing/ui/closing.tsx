@@ -8,7 +8,8 @@ import { formatBusinessDate } from "@/modules/intake";
 import { currencySymbol, formatMoney, parseScaled, productToCents } from "@/shared/money";
 import { Alert, Button, Dialog, Field, FormGrid, Input, Textarea, formLayout } from "@/shared/ui";
 import type { ClosingInput, PayableTicket } from "../domain/types";
-import { todayInLaPaz, usePayments } from "./payments-store";
+import { todayInLaPaz } from "@/shared/dates";
+import { usePayments } from "./payments-store";
 import styles from "./purchasing.module.css";
 
 const UNIT_NAMES = { t: "tonelada", kg: "kilogramo" } as const;

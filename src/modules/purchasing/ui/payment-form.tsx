@@ -2,28 +2,19 @@
 
 /* Campos de un comprobante de pago, compartidos por el pago de una boleta y el de varias. */
 
-import { FileText, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { currentUser } from "@/modules/access";
 import { useCatalogs } from "@/modules/catalogs";
 import type { Ticket } from "@/modules/intake";
+import { todayInLaPaz } from "@/shared/dates";
 import { CURRENCIES, currencySymbol, formatMoney, type Currency } from "@/shared/money";
-import { Button, Field, FileDropzone, FormGrid, Input, Select, Textarea, cx, formLayout } from "@/shared/ui";
+import { AttachmentSlot, Button, Field, FormGrid, Input, Select, Textarea, cx, formLayout } from "@/shared/ui";
 import { proposeGloss } from "../domain/payments";
-import { PAYMENT_METHODS, type PayableTicket, type PaymentField, type PaymentInput, type PaymentKind, type PaymentMethod, type Receipt } from "../domain/types";
+import { PAYMENT_METHODS, type PayableTicket, type PaymentField, type PaymentInput, type PaymentKind, type PaymentMethod } from "../domain/types";
 import { paymentMethodLabels } from "./labels";
-import { todayInLaPaz } from "./payments-store";
 import styles from "./purchasing.module.css";
 
-const RECEIPT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-const MAX_RECEIPT_BYTES = 20 * 1024 * 1024;
-
 export type PaymentErrors = Partial<Record<PaymentField | "form", string>>;
-
-async function sha256(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** Glosa propuesta para las boletas elegidas, con los nombres de producto y unidad del catálogo. */
 export function useProposedGloss() {
@@ -67,31 +58,13 @@ export function usePaymentForm(currency: Currency, gloss: string, kind: PaymentK
     });
   }, []);
 
-  const attach = useCallback(
-    async (files: File[]) => {
-      const file = files[0];
-      if (!RECEIPT_TYPES.includes(file.type)) return setErrors((current) => ({ ...current, receipt: "Adjunta un PDF o una imagen." }));
-      if (file.size > MAX_RECEIPT_BYTES) return setErrors((current) => ({ ...current, receipt: "Supera los 20 MB." }));
-      const receipt: Receipt = {
-        name: file.name,
-        kind: file.type === "application/pdf" ? "pdf" : "image",
-        url: URL.createObjectURL(file),
-        sha256: await sha256(file),
-        sizeBytes: file.size,
-      };
-      patch({ receipt });
-    },
-    [patch],
-  );
-
-  return { input, patch, errors, setErrors, attach };
+  return { input, patch, errors, setErrors };
 }
 
 export function PaymentFields({
   input,
   patch,
   errors,
-  attach,
   applied,
   limitCents,
   targetCurrency,
@@ -103,7 +76,6 @@ export function PaymentFields({
   input: PaymentInput;
   patch: (values: Partial<PaymentInput>) => void;
   errors: PaymentErrors;
-  attach: (files: File[]) => void;
   /** Importe convertido a la moneda de las boletas, o null si faltan datos. */
   applied: bigint | null;
   /** Saldo máximo que puede cubrir el pago. */
@@ -210,17 +182,7 @@ export function PaymentFields({
         <Textarea id="pay-gloss" value={input.gloss} invalid={Boolean(errors.gloss)} onChange={(event) => patch({ gloss: event.target.value })} />
       </Field>
       <Field label="Comprobante" htmlFor="pay-receipt" error={errors.receipt} className={formLayout.span2}>
-        {input.receipt ? (
-          <div className={styles.receiptChosen} id="pay-receipt">
-            <FileText aria-hidden />
-            <span>{input.receipt.name}</span>
-            <Button size="sm" variant="ghost" iconOnly aria-label="Quitar comprobante" onClick={() => patch({ receipt: null })}>
-              <X aria-hidden />
-            </Button>
-          </div>
-        ) : (
-          <FileDropzone multiple={false} accept={RECEIPT_TYPES.join(",")} title="Adjuntar comprobante" hint="PDF o imagen, hasta 20 MB." onFiles={attach} />
-        )}
+        <AttachmentSlot id="pay-receipt" title="Adjuntar comprobante" attachment={input.receipt} onChange={(receipt) => patch({ receipt })} />
       </Field>
       <Field label="Observaciones" htmlFor="pay-notes" optional className={formLayout.span2}>
         <Textarea id="pay-notes" value={input.notes} onChange={(event) => patch({ notes: event.target.value })} />

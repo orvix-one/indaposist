@@ -1,5 +1,8 @@
 /* Clientes de ventas (IND-04.01). Son registros independientes de los proveedores aunque compartan NIT. */
 
+// Ruta relativa con extensión: los tests de dominio corren con node --test, que no resuelve el alias @/.
+import { normalizeTaxId } from "../../../shared/identifiers.ts";
+
 export type CustomerInput = {
   name: string;
   taxId: string;
@@ -16,9 +19,7 @@ export type CustomerValidation = { ok: true } | { ok: false; errors: CustomerErr
 
 export const EMPTY_CUSTOMER: CustomerInput = { name: "", taxId: "", city: "", phone: "", contact: "", active: true };
 
-export function normalizeTaxId(value: string): string {
-  return value.toUpperCase().replace(/[\s.\-]/g, "");
-}
+export { normalizeTaxId };
 
 export function validateCustomer(input: CustomerInput, existing: Customer[], selfId?: string): CustomerValidation {
   const errors: CustomerErrors = {};
