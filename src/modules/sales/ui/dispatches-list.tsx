@@ -84,7 +84,7 @@ export function DispatchesList() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <Select controlSize="sm" aria-label="Cliente" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+            <Select controlSize="sm" className={styles.filterSelect} aria-label="Cliente" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
               <option value="">Todos los clientes</option>
               {[...customers]
                 .sort((a, b) => a.name.localeCompare(b.name, "es"))
