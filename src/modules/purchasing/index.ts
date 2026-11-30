@@ -5,3 +5,4 @@ export { BatchPaymentPage } from "./ui/batch-payment-page";
 export { TicketPayments } from "./ui/ticket-payments";
 export { SupplierAccountPanel } from "./ui/supplier-account";
 export { obligationStatusMeta, paymentMethodLabels } from "./ui/labels";
+export { isEstimated } from "./domain/payments";

@@ -25,7 +25,7 @@ import {
   Th,
   buttonClass,
 } from "@/shared/ui";
-import { allocateOldestFirst, appliedTo, batchBlocker, previewApplied, sortForAllocation } from "../domain/payments";
+import { allocateOldestFirst, appliedTo, batchBlocker, isEstimated, previewApplied, sortForAllocation } from "../domain/payments";
 import type { AdjustmentInput, Payment } from "../domain/types";
 import { AdjustmentEditor, AdjustmentNote, previewAdjustedAmount } from "./adjustment";
 import { PaymentFields, usePaymentForm, useProposedGloss } from "./payment-form";
@@ -86,7 +86,8 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
   const propose = useProposedGloss();
   const sorted = useMemo(() => sortForAllocation(rows.map((row) => ({ ...row, ticket: row.payable, row }))).map((item) => item.row), [rows]);
   const currency = sorted[0].payable.currency;
-  const { input, patch, errors, setErrors, attach } = usePaymentForm(currency, propose(sorted));
+  const initialKind = sorted.every((row) => isEstimated(row.payable)) ? "advance" : "payment";
+  const { input, patch, errors, setErrors, attach } = usePaymentForm(currency, propose(sorted, initialKind), initialKind);
   const [manual, setManual] = useState<Record<string, string> | null>(null);
   const [allocationErrors, setAllocationErrors] = useState<Record<string, string>>({});
   // Ajustes del líquido pagable que se registran junto con el pago (IND-03.07).
@@ -295,7 +296,8 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
               limitCents={totalBalance}
               targetCurrency={currency}
               target={`las ${ordered.length} boletas`}
-              onRegenerateGloss={() => patch({ gloss: propose(ordered) })}
+              onRegenerateGloss={() => patch({ gloss: propose(ordered, input.kind) })}
+              onKindChange={(kind) => patch({ gloss: propose(ordered, kind) })}
             />
           </CardBody>
         </Card>

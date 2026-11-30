@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Plus, Wallet } from "lucide-react";
+import { FileText, Lock, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { currentUser } from "@/modules/access";
 import { formatBusinessDate } from "@/modules/intake";
@@ -21,11 +21,12 @@ import {
   Td,
   Th,
 } from "@/shared/ui";
-import { appliedTo, coversTicket, paymentBlocker, previewApplied } from "../domain/payments";
+import { advanceReference, appliedTo, coversTicket, isEstimated, paymentBlocker, previewApplied } from "../domain/payments";
 import type { AdjustmentInput, Obligation, Payment } from "../domain/types";
 import { AdjustmentEditor, AdjustmentNote, previewAdjustedAmount } from "./adjustment";
 import { obligationStatusMeta, paymentMethodLabels } from "./labels";
 import { PaymentFields, usePaymentForm, useProposedGloss } from "./payment-form";
+import { ClosingDialog, ClosingNote } from "./closing";
 import { usePayments, type PayableRow } from "./payments-store";
 import { ReversalDialog, ReversalNote, ReversedBadge } from "./reversal";
 import styles from "./purchasing.module.css";
@@ -37,6 +38,8 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
   const [registered, setRegistered] = useState(false);
   const [reversing, setReversing] = useState<Payment | null>(null);
   const [reversed, setReversed] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [closed, setClosed] = useState(false);
   const row = rows.find((item) => item.ticket.id === ticketId);
   if (!row || !row.payable.approved) return null;
 
@@ -51,26 +54,45 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
         title="Pagos"
         description="Pagos totales o parciales, cada uno con su tipo de cambio."
         actions={
-          canRegister ? (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={<Plus aria-hidden />}
-              onClick={() => {
-                setOpen(true);
-                setRegistered(false);
-                setReversed(false);
-              }}
-            >
-              Registrar pago
-            </Button>
-          ) : undefined
+          <>
+            {payable.priceOpen && obligation && currentUser.canRegisterPayments && (
+              <Button
+                size="sm"
+                leadingIcon={<Lock aria-hidden />}
+                onClick={() => {
+                  setClosing(true);
+                  setClosed(false);
+                }}
+              >
+                {payable.closing ? "Corregir cierre" : "Cerrar precio"}
+              </Button>
+            )}
+            {canRegister && (
+              <Button
+                size="sm"
+                variant="primary"
+                leadingIcon={<Plus aria-hidden />}
+                onClick={() => {
+                  setOpen(true);
+                  setRegistered(false);
+                  setReversed(false);
+                }}
+              >
+                Registrar pago
+              </Button>
+            )}
+          </>
         }
       />
       <CardBody>
         {registered && (
           <Alert tone="success" title="Pago registrado">
             {obligation?.status === "paid" ? "La boleta quedó cerrada." : "El saldo se actualizó."}
+          </Alert>
+        )}
+        {closed && (
+          <Alert tone="success" title="Precio cerrado">
+            El importe y el saldo se recalcularon con el precio final.
           </Alert>
         )}
         {reversed && (
@@ -80,9 +102,11 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
         )}
         {obligation ? (
           <dl className={styles.summary}>
-            <dt>Importe</dt>
+            <dt>{isEstimated(payable) ? "Importe estimado" : "Importe"}</dt>
             <dd>
               {formatMoney(obligation.amountCents, obligation.currency)}
+              {isEstimated(payable) && <span className={styles.estimateNote}>Precio abierto: se confirma al cerrar el precio.</span>}
+              <ClosingNote ticket={payable} />
               <AdjustmentNote ticket={payable} />
             </dd>
             <dt>Pagado</dt>
@@ -123,6 +147,7 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
               <tr key={payment.id}>
                 <Td>
                   <CellStack primary={formatBusinessDate(payment.paidOn)} secondary={payment.responsible} />
+                  {payment.kind === "advance" && <Badge tone="info">Anticipo</Badge>}
                   <ReversedBadge payment={payment} />
                 </Td>
                 <Td numeric className={payment.reversal ? styles.reversedAmount : undefined}>
@@ -156,6 +181,17 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
             ))}
           </TBody>
         </Table>
+      )}
+      {closing && obligation && (
+        <ClosingDialog
+          ticket={payable}
+          paidCents={obligation.paidCents}
+          onClose={() => setClosing(false)}
+          onClosed={() => {
+            setClosing(false);
+            setClosed(true);
+          }}
+        />
       )}
       {reversing && (
         <ReversalDialog
@@ -196,7 +232,9 @@ function PaymentDialog({
 }) {
   const { registerPayment } = usePayments();
   const propose = useProposedGloss();
-  const { input, patch, errors, setErrors, attach } = usePaymentForm(obligation.currency, propose([row]));
+  const initialKind = isEstimated(row.payable) ? "advance" : "payment";
+  const { input, patch, errors, setErrors, attach } = usePaymentForm(obligation.currency, propose([row], initialKind), initialKind);
+  const reference = isEstimated(row.payable) ? advanceReference(row.payable) : null;
   const [adjust, setAdjust] = useState<AdjustmentInput | null>(null);
   const [adjustErrors, setAdjustErrors] = useState<Partial<Record<keyof AdjustmentInput, string>>>({});
   // Con un ajuste válido, el saldo y la glosa propuesta usan el importe recalculado.
@@ -253,7 +291,13 @@ function PaymentDialog({
         limitCents={balance}
         targetCurrency={obligation.currency}
         target="la boleta"
-        onRegenerateGloss={() => patch({ gloss: propose([glossRow]) })}
+        onRegenerateGloss={() => patch({ gloss: propose([glossRow], input.kind) })}
+        onKindChange={(kind) => patch({ gloss: propose([glossRow], kind) })}
+        advanceHint={
+          reference
+            ? `Referencia: 40–60 % del importe estimado, de ${formatMoney(reference.min, obligation.currency)} a ${formatMoney(reference.max, obligation.currency)}.`
+            : undefined
+        }
       />
     </Dialog>
   );

@@ -24,7 +24,7 @@ import {
   Tr,
   buttonClass,
 } from "@/shared/ui";
-import { supplierAccount } from "../domain/payments";
+import { isEstimated, supplierAccount } from "../domain/payments";
 import { obligationStatusMeta, paymentMethodLabels } from "./labels";
 import { usePayments } from "./payments-store";
 import { ReversalNote, ReversedBadge } from "./reversal";
@@ -102,7 +102,7 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                     </Td>
                     <Td numeric>
                       {obligation ? (
-                        <CellStack primary={formatMoney(obligation.amountCents, obligation.currency)} secondary={payable.adjustment ? "Descuento ajustado al pagar" : undefined} />
+                        <CellStack primary={formatMoney(obligation.amountCents, obligation.currency)} secondary={[isEstimated(payable) && "Estimado (precio abierto)", payable.closing && "Precio cerrado", payable.adjustment && "Descuento ajustado al pagar"].filter(Boolean).join(" · ") || undefined} />
                       ) : (
                         "—"
                       )}
@@ -168,7 +168,7 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                     {formatMoney(payment.appliedCents, payment.ticketCurrency)}
                   </Td>
                   <Td>
-                    <CellStack primary={paymentMethodLabels[payment.method]} secondary={`${payment.bank} · ${payment.account}`} />
+                    <CellStack primary={`${payment.kind === "advance" ? "Anticipo · " : ""}${paymentMethodLabels[payment.method]}`} secondary={`${payment.bank} · ${payment.account}`} />
                   </Td>
                   <Td>
                     <a href={payment.receipt.url} target="_blank" rel="noreferrer" className={styles.receiptLink} title={payment.receipt.name}>

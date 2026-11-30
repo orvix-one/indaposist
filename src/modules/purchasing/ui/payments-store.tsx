@@ -8,7 +8,11 @@ import { businessUnitIdFor, useCatalogs, type Issuer } from "@/modules/catalogs"
 import { ticketAmountCents, ticketLoadGrams, useTickets, type Ticket } from "@/modules/intake";
 import {
   applyAdjustment,
+  applyClosing,
   effectiveAdjustment,
+  effectiveClosing,
+  validateClosing,
+  type ClosingValidation,
   obligationFor,
   validateAdjustment,
   validateBatchPayment,
@@ -17,7 +21,7 @@ import {
   type ReversalValidation,
 } from "../domain/payments";
 import { divideRounded, parseScaled } from "@/shared/money";
-import type { AdjustmentInput, LoadAdjustment, Obligation, PayableTicket, Payment, PaymentInput, ReversalInput } from "../domain/types";
+import type { AdjustmentInput, ClosingInput, LoadAdjustment, Obligation, PayableTicket, Payment, PaymentInput, PriceClosing, ReversalInput } from "../domain/types";
 import { seedPayments } from "../mock/seed";
 
 export type PayableRow = { ticket: Ticket; payable: PayableTicket; obligation: Obligation | null };
@@ -38,6 +42,9 @@ type PaymentsContextValue = {
    * `adjust` ajusta el líquido pagable de algunas boletas en el mismo acto (IND-03.07).
    */
   registerPayment: (ticketIds: string[], input: PaymentInput, manual?: Record<string, string>, adjust?: Record<string, AdjustmentInput>) => RegisterResult;
+  closings: PriceClosing[];
+  /** Cierra (o corrige el cierre de) el precio de una boleta con precio abierto (IND-03.06). */
+  closePrice: (ticketId: string, input: ClosingInput) => ClosingValidation;
   /** Revierte un pago completo: queda en el historial pero deja de contar en lo pagado. */
   reversePayment: (paymentId: string, input: ReversalInput) => ReversalValidation;
 };
@@ -68,12 +75,14 @@ export function toPayable(ticket: Ticket, issuers: Issuer[]): PayableTicket {
     netQuantity: netKg === null ? null : unit === "kg" ? netKg : divideRounded(netKg, 1000n),
     unitPriceCents: parseScaled(ticket.fields.price, 2),
     baseAmountCents: amountCents,
+    priceOpen: ticket.fields.modality === "open",
   };
 }
 
-/** La boleta con su ajuste vigente aplicado. */
-function payableWithAdjustments(ticket: Ticket, issuers: Issuer[], adjustments: LoadAdjustment[], payments: Payment[]): PayableTicket {
-  return applyAdjustment(toPayable(ticket, issuers), effectiveAdjustment(ticket.id, adjustments, payments));
+/** La boleta con su cierre de precio y su ajuste vigentes aplicados. */
+function payableWithTerms(ticket: Ticket, issuers: Issuer[], closings: PriceClosing[], adjustments: LoadAdjustment[], payments: Payment[]): PayableTicket {
+  const closed = applyClosing(toPayable(ticket, issuers), effectiveClosing(ticket.id, closings));
+  return applyAdjustment(closed, effectiveAdjustment(ticket.id, adjustments, payments));
 }
 
 export function PaymentsProvider({ children }: { children: ReactNode }) {
@@ -81,6 +90,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const { issuers } = useCatalogs();
   const [payments, setPayments] = useState<Payment[]>(() => seedPayments(tickets));
   const [adjustments, setAdjustments] = useState<LoadAdjustment[]>([]);
+  const [closings, setClosings] = useState<PriceClosing[]>([]);
+  const closingsRef = useRef(closings);
   const paymentsRef = useRef(payments);
   const adjustmentsRef = useRef(adjustments);
   const ticketsRef = useRef(tickets);
@@ -99,16 +110,20 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [adjustments]);
 
   useEffect(() => {
+    closingsRef.current = closings;
+  }, [closings]);
+
+  useEffect(() => {
     issuersRef.current = issuers;
   }, [issuers]);
 
   const rows = useMemo(
     () =>
       tickets.map((ticket) => {
-        const payable = payableWithAdjustments(ticket, issuers, adjustments, payments);
+        const payable = payableWithTerms(ticket, issuers, closings, adjustments, payments);
         return { ticket, payable, obligation: obligationFor(payable, payments) };
       }),
-    [tickets, issuers, adjustments, payments],
+    [tickets, issuers, closings, adjustments, payments],
   );
 
   const registerPayment = useCallback((ticketIds: string[], input: PaymentInput, manual?: Record<string, string>, adjust?: Record<string, AdjustmentInput>): RegisterResult => {
@@ -121,7 +136,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     const adjustmentErrors: AdjustmentErrors = {};
     const newAdjustments: LoadAdjustment[] = [];
     const entries = (selected as Ticket[]).map((ticket) => {
-      let payable = payableWithAdjustments(ticket, issuersRef.current, adjustmentsRef.current, paymentsRef.current);
+      let payable = payableWithTerms(ticket, issuersRef.current, closingsRef.current, adjustmentsRef.current, paymentsRef.current);
       const draft = adjust?.[ticket.id];
       if (draft) {
         const check = validateAdjustment(draft, payable);
@@ -151,6 +166,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     if (!input.receipt || !input.method) return { ok: false, errors: { form: "Faltan datos." }, allocationErrors: {} };
     const payment: Payment = {
       id: paymentId,
+      kind: input.kind,
       paidOn: input.paidOn,
       amountCents: result.amountCents,
       currency: input.currency,
@@ -192,9 +208,33 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const closePrice = useCallback((ticketId: string, input: ClosingInput): ClosingValidation => {
+    if (!currentUser.canRegisterPayments) return { ok: false, errors: { form: "No tienes permiso para cerrar precios." } };
+    const ticket = ticketsRef.current.find((item) => item.id === ticketId);
+    if (!ticket) return { ok: false, errors: { form: "Boleta no encontrada." } };
+    const payable = payableWithTerms(ticket, issuersRef.current, closingsRef.current, adjustmentsRef.current, paymentsRef.current);
+    const paid = obligationFor(payable, paymentsRef.current)?.paidCents ?? 0n;
+    const result = validateClosing(input, payable, paid, todayInLaPaz());
+    if (!result.ok) return result;
+    const closing: PriceClosing = {
+      id: `cierre-${crypto.randomUUID().slice(0, 8)}`,
+      ticketId,
+      finalPriceCents: result.finalPriceCents,
+      bonusCents: result.bonusCents,
+      previousPriceCents: payable.closing ? payable.closing.finalPriceCents + payable.closing.bonusCents : (payable.unitPriceCents ?? 0n),
+      closedOn: input.closedOn,
+      notes: input.notes.trim(),
+      closedBy: currentUser.name,
+      recordedAt: new Date().toISOString(),
+    };
+    closingsRef.current = [...closingsRef.current, closing];
+    setClosings(closingsRef.current);
+    return result;
+  }, []);
+
   const value = useMemo(
-    () => ({ payments, adjustments, rows, registerPayment, reversePayment }),
-    [payments, adjustments, rows, registerPayment, reversePayment],
+    () => ({ payments, adjustments, closings, rows, registerPayment, closePrice, reversePayment }),
+    [payments, adjustments, closings, rows, registerPayment, closePrice, reversePayment],
   );
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }

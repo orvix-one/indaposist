@@ -34,7 +34,7 @@ import {
   ToolbarSpacer,
   Tr,
 } from "@/shared/ui";
-import { batchBlocker, totalsByCurrency } from "../domain/payments";
+import { batchBlocker, isEstimated, totalsByCurrency } from "../domain/payments";
 import type { Obligation } from "../domain/types";
 import { obligationStatusMeta } from "./labels";
 import { usePayments, type PayableRow } from "./payments-store";
@@ -200,7 +200,7 @@ export function PaymentsPage() {
               </tr>
             </THead>
             <TBody>
-              {visible.map(({ ticket, obligation }) => {
+              {visible.map(({ ticket, obligation, payable }) => {
                 const supplier = suppliers.find((row) => row.id === ticket.fields.supplierId);
                 const href = `/boletas/${ticket.id}`;
                 const last = lastPaidOn.get(ticket.id);
@@ -229,7 +229,9 @@ export function PaymentsPage() {
                       />
                     </Td>
                     <Td muted>{formatBusinessDate(ticket.fields.officeArrivalDate)}</Td>
-                    <Td numeric>{formatMoney(obligation.amountCents, obligation.currency)}</Td>
+                    <Td numeric>
+                      <CellStack primary={formatMoney(obligation.amountCents, obligation.currency)} secondary={isEstimated(payable) ? "Estimado" : undefined} />
+                    </Td>
                     <Td numeric>{formatMoney(obligation.paidCents, obligation.currency)}</Td>
                     <Td numeric className={styles.strong}>
                       {formatMoney(obligation.balanceCents, obligation.currency)}

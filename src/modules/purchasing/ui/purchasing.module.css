@@ -226,3 +226,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.estimateNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.closingNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-success-fg);
+  font-size: var(--text-xs);
+}
