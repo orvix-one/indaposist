@@ -132,4 +132,11 @@ Reglas provisionales de D06, definidas por Orvix el 30 de noviembre de 2026 y a 
 
 Consultas internas de boletas recibidas, reportes por proveedor, pagos y saldos, despachos y cuentas por cobrar. Las vistas diferencian fecha de camión, llegada y operación financiera cuando sean aplicables. Los importes se agregan en su moneda o mediante una conversión aprobada visible. Las exportaciones XLSX usan los mismos filtros, permisos y definiciones que la vista. Desde la ficha del proveedor se genera su historial en PDF para enviárselo: boletas aprobadas con pesos y descuentos por calidad, pagos, y saldo por moneda, filtrable por campaña y fechas de pesaje. El portal de autoservicio para proveedores queda fuera del MVP.
 
+Reglas provisionales de los reportes, definidas por Orvix el 30 de noviembre de 2026 y a validar con Administración y Contabilidad (D04):
+
+- Cada reporte define sus columnas una sola vez: la tabla en pantalla y la exportación XLSX usan las mismas filas, columnas y filtros. La hoja empieza con el título, los filtros aplicados y la fecha de generación, y termina con los totales.
+- Los importes se suman por moneda, sin conversión. Los números se exportan como números (importes con 2 decimales, pesos con 3 y tipo de cambio con 4) y las fechas como texto AAAA-MM-DD.
+- **Compras:** boletas aprobadas, o todas las recibidas, filtrables por campaña, unidad de negocio, proveedor y rango de fechas de pesaje o de llegada a oficina. Muestra pesos, carga, precio vigente, importe (marcado si es estimado), pagado, saldo y estado de pago. Solo las aprobadas tienen obligación y suman en los totales.
+- **Pagos:** comprobantes por fecha de pago, filtrables por proveedor, moneda y estado, con boletas, concepto, método, banco, cuenta, responsable, importe, tipo de cambio, lo aplicado, glosa y reversión. Los revertidos se listan pero no suman.
+
 **Aceptación**. Un reporte filtrado reconcilia con sus registros operativos, muestra qué saldos son estimados o exigibles, diferencia monedas y conserva en la exportación el mismo ámbito de datos que en pantalla.

@@ -24,7 +24,7 @@ Compras (`src/modules/purchasing`) registra pagos por boleta con la misma estrat
 
 Ventas (`src/modules/sales`) tiene el maestro de clientes (IND-04.01) y los despachos (IND-04.02) en memoria, con la misma estrategia que recepción y compras. La cuenta por cobrar no es un registro aparte: se deriva de cada despacho confirmado, así que confirmar dos veces no puede duplicarla. Un cobro (IND-05.01) guarda sus aplicaciones por despacho, calculadas FIFO en `domain/collection.ts` contra los saldos vigentes al confirmar; si difieren de la vista previa mostrada, no registra nada y devuelve la nueva distribución. La anulación agrega fecha, motivo y responsable sin borrar el cobro, y el saldo deja de contarlo. El adjunto de documentos (`AttachmentSlot`) está en `src/shared/ui` y lo usan proveedores y despachos.
 
-Reportes (`src/modules/reports`) arma el historial del proveedor desde las APIs públicas de recepción, compras y catálogos (IND-06.01). Es una página imprimible en `/proveedores/[id]/reporte`: el navegador la guarda como PDF y las reglas de impresión ocultan la navegación.
+Reportes (`src/modules/reports`) arma el historial del proveedor desde las APIs públicas de recepción, compras y catálogos (IND-06.01). Es una página imprimible en `/proveedores/[id]/reporte`: el navegador la guarda como PDF y las reglas de impresión ocultan la navegación. Las consultas en `/reportes` (IND-06.02) definen cada reporte como una lista de columnas (`domain/report.ts`) que alimenta la tabla y la hoja XLSX. `src/shared/xlsx` genera el archivo en el navegador sin dependencias: XML de SpreadsheetML dentro de un ZIP sin compresión.
 
 ### Backend
 
