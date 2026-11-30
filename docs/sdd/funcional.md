@@ -23,11 +23,24 @@ Las cuentas se crean por invitación. El sistema valida los permisos en servidor
 2. La carga asistida acepta PDF e imágenes. Un PDF de varias páginas se separa en un documento por página, con el supuesto de una boleta por página. Si una boleta ocupa más de una página, el operador las une y se leen como un solo documento. Cada página conserva su propia huella y la del archivo original. El OCR sugiere campos de la boleta, muestra campos pendientes y permite corregirlos con el documento a la vista. El operador puede cargar manualmente cuando el OCR está indisponible o la boleta es ilegible.
 3. Se captura el emisor, la unidad, el acopio, la campaña, el producto y los identificadores impresos disponibles. Se distinguen números de ingreso, balanza, análisis y folio según el formato. Se conservan bruto, tara, neto, descuentos, neto comercial y análisis de calidad cuando estén disponibles. Los factores de calidad sin fila propia se suman en «Otros» para que el total coincida con el impreso. Al registrar la boleta se definen además la carga a pagar, su unidad de medida (toneladas o kilogramos), el precio por unidad y la moneda (BOB o USD). La carga puede tomarse del peso líquido. El importe es carga × precio, redondeado a centavos.
 4. Los datos de boleta se validan con aritmética y tolerancias aprobadas. El operador identifica al proveedor aplicable y registra discrepancias entre titular impreso y beneficiario cuando corresponda. El proveedor conserva su historial y la relación de agrupación que confirme INDAPO.
-5. Una boleta pasa de borrador a revisión y luego a aprobada, observada o rechazada. Observar y rechazar exigen motivo. Una observación puede corregirse y reenviarse. Mientras se valida la matriz de permisos, Administración resuelve las boletas en revisión. Anulaciones y excepciones requieren autorización y motivo. La elegibilidad de pago se evalúa aparte con la política de RUA, original, copia y reimpresión.
+5. Una boleta pasa de borrador a revisión y luego a aprobada, observada o rechazada. Observar y rechazar exigen motivo. Una observación puede corregirse y reenviarse. Mientras se valida la matriz de permisos, Administración resuelve las boletas en revisión. Anulaciones y excepciones requieren autorización y motivo. La elegibilidad de pago se evalúa aparte con la política de RAU, original, copia y reimpresión.
 
 San Julián y Cuatro Cañadas comparten formato según la llamada. Proléa/Cargill requiere un mapeo propio. El diccionario por formato y la clave documental serán validados con los originales vigentes. Ante una coincidencia ambigua, la boleta queda en revisión.
 
 **Aceptación**. Una boleta de cada formato puede completarse y consultarse, incluso si un campo crítico se ingresó manualmente. El sistema identifica el mismo archivo por huella y somete una posible reimpresión o captura de la misma boleta a revisión sin crear otra obligación de pago.
+
+### Proveedores, RAU y límite de compra
+
+Reglas pedidas por Administración el 30 de noviembre de 2026. El rendimiento, el período del límite y si su exceso bloquea quedan a validar (D03).
+
+- Un proveedor registra nombre o razón social, NIT o CI, procedencia y teléfono, y en digital su CI y, si un apoderado actúa en su nombre, el poder. Los documentos se adjuntan como PDF o imagen.
+- Un proveedor puede tener varios RAU, uno por cada propiedad que certifica. Cada RAU registra su número, la propiedad, las hectáreas certificadas y el RAU en digital. Un número de RAU no puede repetirse entre proveedores.
+- Cada RAU tiene un límite de compra: hectáreas × 2,5 = toneladas que se le pueden comprar. El límite se controla por campaña.
+- Consumen el límite las boletas del proveedor en revisión, observadas o aprobadas de esa campaña, por su carga a pagar. Borradores y rechazadas no cuentan.
+- La boleta indica a qué RAU se carga. Si el proveedor tiene un solo RAU, se usa ese. Si tiene varios y no se indica, la boleta cuenta solo contra la suma de los límites de sus RAU.
+- El sistema avisa, sin bloquear, cuando una boleta deja su RAU por encima del 90 % del límite o lo supera, mientras se revisa y después. La ficha del proveedor muestra por RAU lo comprado, el límite y lo que queda en la campaña elegida. El listado de proveedores marca a los que superaron o están cerca del límite en la campaña actual.
+
+**Aceptación**. Con un RAU de 10 ha, una boleta que lleva lo comprado en la campaña a 30 t muestra que supera el límite de 25 t por 5 t. Un RAU con boletas cargadas no puede quitarse del proveedor.
 
 ## IND-03 Liquidaciones y pagos
 
@@ -90,7 +103,7 @@ Supuestos de Orvix del 30 de noviembre de 2026, tomados del relevamiento del 18/
 
 - La modalidad comercial es abierta o cerrada. La abierta admite anticipos y cierre posterior según reglas de Administración. Bonos y ajustes se registran como conceptos explícitos. La moneda, tasa aplicada, valor, fecha y versión de la regla quedan asociados a la liquidación o pago que los usa.
 - Una boleta puede recibir varios pagos y un pago puede asignarse a varias boletas del mismo beneficiario y unidad de negocio. Se registra el importe aplicado por boleta. El flujo de selección previsualiza totales, toneladas, saldos y glosa. El confirmado registra el comprobante bancario, la fecha y las asignaciones.
-- La elegibilidad se comprueba al confirmar, incluyendo las restricciones de documento, RUA y beneficiario que Administración valide. El sistema distingue monto estimado, saldo exigible, pago solicitado si se aprueba ese paso y pago confirmado. Un cambio posterior en una tasa o precio de catálogo deja trazables los valores originales de operaciones ya registradas.
+- La elegibilidad se comprueba al confirmar, incluyendo las restricciones de documento, RAU y beneficiario que Administración valide. El sistema distingue monto estimado, saldo exigible, pago solicitado si se aprueba ese paso y pago confirmado. Un cambio posterior en una tasa o precio de catálogo deja trazables los valores originales de operaciones ya registradas.
 - La corrección de un movimiento confirmado se registra mediante una reversión o ajuste autorizado con referencia al original. Los arqueos y exportaciones reflejan la operación y su corrección.
 
 **Aceptación**. Un anticipo y su cierre producen el saldo acordado con Contabilidad. Una selección que combina unidades requiere liquidaciones separadas. Dos confirmaciones simultáneas sobre el mismo saldo aplican únicamente lo disponible. El mismo envío con idéntica clave de reintento devuelve el resultado previo. Una clave reutilizada con otro contenido se rechaza.
