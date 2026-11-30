@@ -212,3 +212,49 @@
     padding: 4px 5px;
   }
 }
+
+/* Reportes en pantalla (IND-06.02). */
+.reportCard {
+  margin-top: var(--space-4);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.totalsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.totalsBar strong {
+  color: var(--color-text);
+}
+
+.reportNote {
+  margin-top: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.dateRange {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.filterSelect {
+  width: 200px;
+}
+
+.dateInput {
+  width: 140px;
+}

@@ -83,7 +83,7 @@ export function AppSidebar() {
         <NavItem href="/cobros" icon={<Banknote aria-hidden />} label="Cobros" active={pathname.startsWith("/cobros")} />
       </NavSection>
       <NavSection label="Análisis">
-        <NavItem href="#" icon={<ChartColumn aria-hidden />} label="Reportes" disabled />
+        <NavItem href="/reportes" icon={<ChartColumn aria-hidden />} label="Reportes" active={pathname.startsWith("/reportes")} />
         <NavItem
           href="/configuracion"
           icon={<Settings aria-hidden />}
