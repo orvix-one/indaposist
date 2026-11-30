@@ -1,6 +1,6 @@
 # Procedimiento del proyecto INDAPO
 
-**Estado:** propuesta del 28 de noviembre de 2026, pendiente de revisión de Claudio y Leandro. Rige solo INDAPO. Regula gestión, trazabilidad y autorizaciones; el producto y sus reglas viven en el [SDD](sdd/README.md). Los puntos marcados **(nuevo)** agregan reglas que el SDD, el README y la guía del tablero no fijan.
+**Estado:** propuesta del 28 de noviembre de 2026. El 30 de noviembre Leandro acordó el flujo de PR detallados y que Claudio integre a `main` mientras el sistema esté en pruebas; el resto queda pendiente de su revisión. Rige solo INDAPO. Regula gestión, trazabilidad y autorizaciones; el producto y sus reglas viven en el [SDD](sdd/README.md). Los puntos marcados **(nuevo)** agregan reglas que el SDD, el README y la guía del tablero no fijan.
 
 Este documento no autoriza iniciar tareas, publicar, desplegar, migrar, borrar ni cambiar la estructura del tablero.
 
@@ -65,7 +65,8 @@ Un solo tablero operativo: `Indapo`, configurado en [`pm-trello.json`](../pm-tre
 1. Ejecutar `npm run check` y `npm run build`.
 2. Abrir el PR con el ticket en el título y: **Qué cambia**, **Spec** (requisito del SDD), **Evidencia**, **Pendiente** y **Probar**.
 3. Revisa la otra persona: flujo, permisos y evidencia. Los cálculos de negocio remiten al ejemplo validado por Administración o Contabilidad.
-4. Integrar con CI en verde y revisión aprobada **(nuevo)**.
+4. Integrar con CI en verde. Mientras el sistema esté en pruebas, sin uso operativo, Claudio integra los PR a `main` sin esperar la revisión, para que se puedan probar (acuerdo con Leandro del 30/11). La revisión puede llegar después y sus correcciones van en otro PR. Se integra con *rebase* para conservar un commit por tarjeta.
+5. Al integrar, la tarjeta recibe el enlace al PR. Si le falta persistencia u otro criterio, sigue en «En progreso».
 
 Informar solo lo verificado. Un criterio sin cumplir se declara como pendiente y la tarjeta sigue en «En progreso».
 
@@ -87,7 +88,7 @@ Informar solo lo verificado. Un criterio sin cumplir se declara como pendiente y
 | --- | --- |
 | Reglas **(nuevo)** | ¿Leandro las acepta o cambia alguna? |
 | Tablero | ¿Quién es el encargado que prioriza «Por hacer»? |
-| Revisión | Al 28 de noviembre, `main` no tiene protección de rama y los PR #1 a #4 se integraron sin revisión registrada. ¿Se exige en GitHub? |
+| Revisión | En pruebas se integra sin revisión previa (30/11). ¿Desde cuándo se exige revisión aprobada y protección de `main`? Propuesta: antes del primer uso operativo con INDAPO. |
 | Cambios sin tarjeta | ¿Se crea una tarjeta o se admite una rama `docs/…`? |
 | Horas | ¿Se registran? ¿Dónde? |
 | Entornos | ¿Cuándo habrá un proyecto de Supabase propio para desarrollo? |
