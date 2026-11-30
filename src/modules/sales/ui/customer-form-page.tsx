@@ -149,6 +149,7 @@ function CustomerForm({ record }: { record?: Customer }) {
           usage={customerUsage(record.id)}
           retired={!record.active}
           retireLabel="Desactivar"
+          newRecords="los despachos nuevos"
           onClose={() => setRemoving(false)}
           onRemove={async () => {
             router.push(CUSTOMERS_ROUTE);

@@ -7,6 +7,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { RemoveDialog, campaignLabel, useCatalogs } from "@/modules/catalogs";
 import {
   Alert,
+  AttachmentSlot,
   Badge,
   Button,
   Card,
@@ -28,7 +29,6 @@ import { RAU_COUNTED_STATUSES, formatHectares, formatTonnes, rauLimitGrams, supp
 import { EMPTY_SUPPLIER, rauErrorKey, type Rau, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
 import { useTickets } from "./intake-store";
 import { RAU_RULE, RauMeter, RauStatusBadge, usageSummary } from "./rau";
-import { DocumentSlot } from "./supplier-documents";
 import { SUPPLIERS_ROUTE } from "./suppliers-list";
 import { useSuppliers } from "./suppliers-store";
 import styles from "./suppliers.module.css";
@@ -185,10 +185,10 @@ function SupplierForm({ record }: { record?: Supplier }) {
           <FormSection title="Documentos" description="Copias digitales del CI y, si un apoderado actúa en nombre del proveedor, de su poder.">
             <div className={styles.documentGrid}>
               <Field label="CI" htmlFor="supplier-id-document" optional>
-                <DocumentSlot id="supplier-id-document" title="Adjuntar CI" document={values.idDocument} onChange={(document) => set("idDocument", document)} />
+                <AttachmentSlot id="supplier-id-document" title="Adjuntar CI" attachment={values.idDocument} onChange={(document) => set("idDocument", document)} />
               </Field>
               <Field label="Poder" htmlFor="supplier-power" optional>
-                <DocumentSlot id="supplier-power" title="Adjuntar poder" document={values.powerOfAttorney} onChange={(document) => set("powerOfAttorney", document)} />
+                <AttachmentSlot id="supplier-power" title="Adjuntar poder" attachment={values.powerOfAttorney} onChange={(document) => set("powerOfAttorney", document)} />
               </Field>
             </div>
           </FormSection>
@@ -349,7 +349,7 @@ function RauSection({
                   />
                 </Field>
                 <Field label="RAU en digital" htmlFor={`rau-${rau.id}-document`} optional>
-                  <DocumentSlot id={`rau-${rau.id}-document`} title="Adjuntar RAU" document={rau.document} onChange={(document) => onChange(rau.id, { document })} />
+                  <AttachmentSlot id={`rau-${rau.id}-document`} title="Adjuntar RAU" attachment={rau.document} onChange={(document) => onChange(rau.id, { document })} />
                 </Field>
               </FormGrid>
               {rowUsage && rowUsage.limitGrams !== null && (

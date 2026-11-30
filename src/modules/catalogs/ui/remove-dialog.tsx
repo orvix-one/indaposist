@@ -11,6 +11,7 @@ export function RemoveDialog({
   onClose,
   onRemove,
   onRetire,
+  newRecords = "las boletas nuevas",
 }: {
   name: string;
   usage: string | null;
@@ -19,6 +20,8 @@ export function RemoveDialog({
   onClose: () => void;
   onRemove: () => Promise<unknown>;
   onRetire: () => Promise<unknown>;
+  /** Registros en los que deja de aparecer al desactivarlo, por ejemplo «los despachos nuevos». */
+  newRecords?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const run = (action: () => Promise<unknown>) => async () => {
@@ -50,8 +53,8 @@ export function RemoveDialog({
       >
         {usage}{" "}
         {retired
-          ? "Ya no aparece al registrar boletas nuevas y su histórico se conserva."
-          : "Puedes dejarlo fuera de las boletas nuevas sin perder su histórico."}
+          ? `Ya no aparece al registrar ${newRecords.replace(/^las |^los /, "")} y su histórico se conserva.`
+          : `Puedes dejarlo fuera de ${newRecords} sin perder su histórico.`}
       </Dialog>
     );
   }
