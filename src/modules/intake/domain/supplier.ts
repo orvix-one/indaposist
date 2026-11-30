@@ -92,7 +92,7 @@ export function validateSupplier(input: SupplierInput, existing: Supplier[], sel
   if (!taxId) errors.taxId = "Ingresa el NIT o CI.";
   else {
     const duplicate = others.find((row) => normalizeTaxId(row.taxId) === taxId);
-    if (duplicate) errors.taxId = `Ya está registrado para ${duplicate.name}.`;
+    if (duplicate) errors.taxId = `Ya está registrado para ${duplicate.name.replace(/\.$/, "")}.`;
   }
 
   if (input.phone.trim() && !/^\+?[\d\s\-()]{6,}$/.test(input.phone.trim())) errors.phone = "Usa solo números, espacios, guiones o +.";
@@ -104,7 +104,7 @@ export function validateSupplier(input: SupplierInput, existing: Supplier[], sel
     else if (seen.has(number)) errors[rauErrorKey(rau.id, "number")] = "Este RAU ya está en la lista.";
     else {
       const duplicate = others.find((row) => row.raus.some((other) => normalizeRau(other.number) === number));
-      if (duplicate) errors[rauErrorKey(rau.id, "number")] = `Ya está registrado para ${duplicate.name}.`;
+      if (duplicate) errors[rauErrorKey(rau.id, "number")] = `Ya está registrado para ${duplicate.name.replace(/\.$/, "")}.`;
     }
     seen.add(number);
     if (!rau.hectares.trim()) errors[rauErrorKey(rau.id, "hectares")] = "Ingresa las hectáreas certificadas.";

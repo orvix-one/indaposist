@@ -78,7 +78,7 @@ export function AppSidebar() {
         <NavItem href="/pagos" icon={<Wallet aria-hidden />} label="Pagos" active={pathname.startsWith("/pagos")} />
       </NavSection>
       <NavSection label="Ventas">
-        <NavItem href="#" icon={<Landmark aria-hidden />} label="Clientes" disabled />
+        <NavItem href="/clientes" icon={<Landmark aria-hidden />} label="Clientes" active={pathname.startsWith("/clientes")} />
         <NavItem href="#" icon={<Truck aria-hidden />} label="Despachos" disabled />
         <NavItem href="#" icon={<Banknote aria-hidden />} label="Cobros" disabled />
       </NavSection>
