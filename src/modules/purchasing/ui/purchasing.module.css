@@ -190,3 +190,39 @@
 .reversalSummary dd {
   margin: 0;
 }
+
+.adjustmentBox {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+}
+
+.adjustmentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.adjustmentFacts {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.adjustmentNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-warning-fg);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 720px) {
+  .adjustmentGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

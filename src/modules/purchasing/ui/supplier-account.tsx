@@ -77,7 +77,7 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
               </tr>
             </THead>
             <TBody>
-              {own.map(({ ticket, obligation }) => {
+              {own.map(({ ticket, obligation, payable }) => {
                 const href = `/boletas/${ticket.id}`;
                 const unit = units.find((item) => item.id === businessUnitIdFor(ticket.fields.issuerId, issuers));
                 return (
@@ -100,7 +100,13 @@ export function SupplierAccountPanel({ supplierId }: { supplierId: string }) {
                         {ticketStatusMeta[ticket.status].label}
                       </Badge>
                     </Td>
-                    <Td numeric>{obligation ? formatMoney(obligation.amountCents, obligation.currency) : "—"}</Td>
+                    <Td numeric>
+                      {obligation ? (
+                        <CellStack primary={formatMoney(obligation.amountCents, obligation.currency)} secondary={payable.adjustment ? "Descuento ajustado al pagar" : undefined} />
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
                     <Td numeric className={obligation ? styles.strong : undefined}>
                       {obligation && ticket.status === "approved" ? formatMoney(obligation.balanceCents, obligation.currency) : "—"}
                     </Td>

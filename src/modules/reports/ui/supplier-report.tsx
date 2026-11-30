@@ -36,7 +36,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
   const own = useMemo(() => {
     const approved = rows.filter((row) => row.ticket.fields.supplierId === supplierId && row.ticket.status === "approved");
     return approved
-      .map(({ ticket, obligation }) => {
+      .map(({ ticket, obligation, payable }) => {
         const history: HistoryTicket = {
           id: ticket.id,
           weighedAt: ticket.fields.weighedAt,
@@ -54,7 +54,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
           balanceCents: obligation?.balanceCents ?? 0n,
           paymentState: obligation?.status ?? null,
         };
-        return { ticket, history };
+        return { ticket, history, payable };
       })
       .sort((a, b) => a.ticket.fields.weighedAt.localeCompare(b.ticket.fields.weighedAt));
   }, [rows, supplierId, issuers]);
@@ -257,7 +257,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {included.map(({ ticket, history }) => (
+                  {included.map(({ ticket, history, payable }) => (
                     <tr key={ticket.id}>
                       <td className={styles.nowrap}>
                         {ticket.code}
@@ -271,7 +271,10 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
                       <td className={styles.num}>{formatKg(history.netKg)}</td>
                       <td className={styles.num}>{formatKg(history.discountKg)}</td>
                       <td className={styles.num}>{formatKg(history.liquidKg)}</td>
-                      <td className={styles.num}>{history.amountCents === null ? "—" : formatMoney(history.amountCents, history.currency)}</td>
+                      <td className={styles.num}>
+                        {history.amountCents === null ? "—" : formatMoney(history.amountCents, history.currency)}
+                        {payable.adjustment && <span className={styles.sub}>Descuento ajustado al pagar</span>}
+                      </td>
                       <td className={styles.num}>{formatMoney(history.paidCents, history.currency)}</td>
                       <td className={`${styles.num} ${styles.strong}`}>{formatMoney(history.balanceCents, history.currency)}</td>
                       <td className={styles.nowrap}>{history.paymentState ? obligationStatusMeta[history.paymentState].label : "Sin importe"}</td>

@@ -1,6 +1,6 @@
 /* Reglas de pagos (funcional.md § Pagos por boleta y § Un pago para varias boletas). Sin IO: el estado vive en el store en memoria. */
 
-import { RATE_DECIMALS, convertCents, divideRounded, formatMoney, formatScaled, parseScaled, type Currency } from "../../../shared/money.ts";
+import { RATE_DECIMALS, convertCents, divideRounded, formatMoney, formatScaled, parseScaled, productToCents, type Currency } from "../../../shared/money.ts";
 import {
   PAYMENT_METHODS,
   type Allocation,
@@ -9,6 +9,8 @@ import {
   type PayableTicket,
   type Payment,
   type PaymentField,
+  type AdjustmentInput,
+  type LoadAdjustment,
   type PaymentInput,
   type ReversalInput,
 } from "./types.ts";
@@ -248,4 +250,47 @@ export function validateReversal(input: ReversalInput, payment: Pick<Payment, "p
   else if (input.reversedOn > today) errors.reversedOn = "La fecha no puede ser posterior a hoy.";
   if (input.reason.trim().length < 5) errors.reason = "Explica el motivo de la reversión.";
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true };
+}
+
+/** Ajuste vigente de una boleta: el más reciente cuyo pago no fue revertido. */
+export function effectiveAdjustment(ticketId: string, adjustments: LoadAdjustment[], payments: Array<Pick<Payment, "id" | "reversal">>): LoadAdjustment | undefined {
+  const reversed = new Set(payments.filter((payment) => payment.reversal).map((payment) => payment.id));
+  return adjustments
+    .filter((adjustment) => adjustment.ticketId === ticketId && !reversed.has(adjustment.paymentId))
+    .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+}
+
+/** Gramos de una cantidad con 3 decimales en su unidad. */
+function toGrams(quantity: bigint, unit: PayableTicket["unit"]): bigint {
+  return unit === "t" ? quantity * 1000n : quantity;
+}
+
+/** La boleta con un ajuste aplicado: carga e importe recalculados con su precio. */
+export function applyAdjustment(ticket: PayableTicket, adjustment: LoadAdjustment | undefined): PayableTicket {
+  if (!adjustment || ticket.unitPriceCents === null) return ticket;
+  return {
+    ...ticket,
+    adjustment,
+    loadGrams: toGrams(adjustment.quantity, ticket.unit),
+    amountCents: productToCents(adjustment.quantity, 3, ticket.unitPriceCents, 2),
+  };
+}
+
+export type AdjustmentValidation = { ok: true; quantity: bigint } | { ok: false; errors: Partial<Record<keyof AdjustmentInput, string>> };
+
+/** Valida un ajuste del líquido pagable: entre la carga registrada y el neto, distinto de lo vigente y con motivo. */
+export function validateAdjustment(input: AdjustmentInput, ticket: PayableTicket): AdjustmentValidation {
+  const errors: Partial<Record<keyof AdjustmentInput, string>> = {};
+  const { baseQuantity, netQuantity, unit } = ticket;
+  const quantity = parseScaled(input.quantity, 3);
+  const show = (value: bigint) => `${formatScaled(value, 3, 0)} ${unit}`;
+  if (baseQuantity === null || netQuantity === null || ticket.unitPriceCents === null) {
+    return { ok: false, errors: { quantity: "La boleta no tiene carga, neto o precio para recalcular." } };
+  }
+  if (quantity === null) errors.quantity = "Número no válido (hasta 3 decimales).";
+  else if (quantity < baseQuantity) errors.quantity = `No puede ser menor a la carga registrada (${show(baseQuantity)}).`;
+  else if (quantity > netQuantity) errors.quantity = `No puede superar el peso neto (${show(netQuantity)}).`;
+  else if (quantity === (ticket.adjustment?.quantity ?? baseQuantity)) errors.quantity = "Es el mismo líquido pagable que ya tiene.";
+  if (input.reason.trim().length < 5) errors.reason = "Explica el motivo del ajuste.";
+  return Object.keys(errors).length > 0 || quantity === null ? { ok: false, errors } : { ok: true, quantity };
 }
