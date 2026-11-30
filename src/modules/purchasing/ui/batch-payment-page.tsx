@@ -13,6 +13,7 @@ import {
   CardBody,
   CardHeader,
   CellStack,
+  Dialog,
   EmptyState,
   Input,
   Mono,
@@ -25,9 +26,10 @@ import {
   buttonClass,
 } from "@/shared/ui";
 import { allocateOldestFirst, appliedTo, batchBlocker, previewApplied, sortForAllocation } from "../domain/payments";
-import type { Payment } from "../domain/types";
+import type { AdjustmentInput, Payment } from "../domain/types";
+import { AdjustmentEditor, AdjustmentNote, previewAdjustedAmount } from "./adjustment";
 import { PaymentFields, usePaymentForm, useProposedGloss } from "./payment-form";
-import { usePayments, type PayableRow } from "./payments-store";
+import { usePayments, type AdjustmentErrors, type PayableRow } from "./payments-store";
 import styles from "./purchasing.module.css";
 
 type Row = PayableRow & { obligation: NonNullable<PayableRow["obligation"]> };
@@ -82,11 +84,26 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
   const { suppliers } = useSuppliers();
   const { units } = useCatalogs();
   const propose = useProposedGloss();
-  const ordered = useMemo(() => sortForAllocation(rows.map((row) => ({ ...row, ticket: row.payable, row }))).map((item) => item.row), [rows]);
-  const currency = ordered[0].payable.currency;
-  const { input, patch, errors, setErrors, attach } = usePaymentForm(currency, propose(ordered));
+  const sorted = useMemo(() => sortForAllocation(rows.map((row) => ({ ...row, ticket: row.payable, row }))).map((item) => item.row), [rows]);
+  const currency = sorted[0].payable.currency;
+  const { input, patch, errors, setErrors, attach } = usePaymentForm(currency, propose(sorted));
   const [manual, setManual] = useState<Record<string, string> | null>(null);
   const [allocationErrors, setAllocationErrors] = useState<Record<string, string>>({});
+  // Ajustes del líquido pagable que se registran junto con el pago (IND-03.07).
+  const [drafts, setDrafts] = useState<Record<string, AdjustmentInput>>({});
+  const [adjustErrors, setAdjustErrors] = useState<AdjustmentErrors>({});
+  const [editing, setEditing] = useState<Row | null>(null);
+  // Vista previa con los ajustes escritos: importe y saldo recalculados.
+  const ordered: Row[] = sorted.map((row) => {
+    const draft = done ? null : (drafts[row.ticket.id] ?? null);
+    const amount = previewAdjustedAmount(row.payable, draft);
+    if (amount === null || !draft) return row;
+    return {
+      ...row,
+      payable: { ...row.payable, amountCents: amount, loadGrams: (parseScaled(draft.quantity, 3) ?? 0n) * (row.payable.unit === "t" ? 1000n : 1n) },
+      obligation: { ...row.obligation, amountCents: amount, balanceCents: amount - row.obligation.paidCents },
+    };
+  });
 
   const entries = ordered.map((row) => ({ ticket: row.payable, obligation: row.obligation }));
   // Ya registrado, los saldos vivos incluyen el pago: se muestra el saldo previo y lo aplicado de verdad.
@@ -118,14 +135,17 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
       ordered.map((row) => row.ticket.id),
       input,
       manual ?? undefined,
+      Object.keys(drafts).length > 0 ? drafts : undefined,
     );
     if (result.ok) {
+      setDrafts({});
       onDone(result.payment);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     setErrors(result.errors);
     setAllocationErrors(result.allocationErrors);
+    setAdjustErrors(result.adjustmentErrors ?? {});
   };
 
   return (
@@ -192,6 +212,19 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
                       }
                       secondary={row.ticket.fields.scaleTicket ? `Tiquete ${row.ticket.fields.scaleTicket}` : undefined}
                     />
+                    {drafts[row.ticket.id] && !done ? (
+                      <span className={styles.adjustmentNote}>
+                        Líquido pagable a {drafts[row.ticket.id].quantity} {row.payable.unit}: {drafts[row.ticket.id].reason || "falta el motivo"}
+                      </span>
+                    ) : (
+                      <AdjustmentNote ticket={row.payable} />
+                    )}
+                    {Object.keys(adjustErrors[row.ticket.id] ?? {}).length > 0 && <span className={styles.allocationError}>Revisa el ajuste de esta boleta.</span>}
+                    {!done && (
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(row)}>
+                        {drafts[row.ticket.id] ? "Editar ajuste" : "Ajustar líquido"}
+                      </Button>
+                    )}
                   </Td>
                   <Td muted>{formatBusinessDate(row.ticket.fields.officeArrivalDate)}</Td>
                   <Td numeric>{formatMoney(row.obligation.amountCents, currency)}</Td>
@@ -268,6 +301,30 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
         </Card>
       )}
 
+      {editing && (
+        <AdjustmentDialog
+          row={sorted.find((row) => row.ticket.id === editing.ticket.id) ?? editing}
+          initial={drafts[editing.ticket.id] ?? null}
+          errors={adjustErrors[editing.ticket.id]}
+          onClose={() => setEditing(null)}
+          onSave={(draft) => {
+            setDrafts((current) => {
+              const next = { ...current };
+              if (draft) next[editing.ticket.id] = draft;
+              else delete next[editing.ticket.id];
+              return next;
+            });
+            setAdjustErrors((current) => {
+              const next = { ...current };
+              delete next[editing.ticket.id];
+              return next;
+            });
+            setManual(null);
+            setEditing(null);
+          }}
+        />
+      )}
+
       <div className={styles.batchActions}>
         <Link href="/pagos" className={buttonClass({ variant: "ghost" })}>
           <ArrowLeft aria-hidden />
@@ -280,5 +337,48 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
         )}
       </div>
     </div>
+  );
+}
+
+function AdjustmentDialog({
+  row,
+  initial,
+  errors,
+  onClose,
+  onSave,
+}: {
+  row: Row;
+  initial: AdjustmentInput | null;
+  errors?: Partial<Record<keyof AdjustmentInput, string>>;
+  onClose: () => void;
+  onSave: (draft: AdjustmentInput | null) => void;
+}) {
+  const [draft, setDraft] = useState<AdjustmentInput | null>(
+    () => initial ?? { quantity: formatScaled(row.payable.adjustment?.quantity ?? row.payable.baseQuantity ?? 0n, 3, 0), reason: "" },
+  );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Ajustar líquido pagable · ${row.ticket.code}`}
+      description="Excepción que se registra con el pago: quita o reduce el descuento por calidad de esta boleta."
+      footer={
+        <>
+          {initial && (
+            <Button variant="ghost" onClick={() => onSave(null)}>
+              Quitar ajuste
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={() => onSave(draft)} disabled={!draft}>
+            Usar este ajuste
+          </Button>
+        </>
+      }
+    >
+      <AdjustmentEditor ticket={row.payable} draft={draft} onChange={setDraft} errors={errors} toggle={false} />
+    </Dialog>
   );
 }

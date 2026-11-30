@@ -4,7 +4,7 @@ import { FileText, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { currentUser } from "@/modules/access";
 import { formatBusinessDate } from "@/modules/intake";
-import { formatMoney, formatRate } from "@/shared/money";
+import { formatMoney, formatRate, parseScaled } from "@/shared/money";
 import {
   Alert,
   Badge,
@@ -22,7 +22,8 @@ import {
   Th,
 } from "@/shared/ui";
 import { appliedTo, coversTicket, paymentBlocker, previewApplied } from "../domain/payments";
-import type { Obligation, Payment } from "../domain/types";
+import type { AdjustmentInput, Obligation, Payment } from "../domain/types";
+import { AdjustmentEditor, AdjustmentNote, previewAdjustedAmount } from "./adjustment";
 import { obligationStatusMeta, paymentMethodLabels } from "./labels";
 import { PaymentFields, usePaymentForm, useProposedGloss } from "./payment-form";
 import { usePayments, type PayableRow } from "./payments-store";
@@ -80,7 +81,10 @@ export function TicketPayments({ ticketId }: { ticketId: string }) {
         {obligation ? (
           <dl className={styles.summary}>
             <dt>Importe</dt>
-            <dd>{formatMoney(obligation.amountCents, obligation.currency)}</dd>
+            <dd>
+              {formatMoney(obligation.amountCents, obligation.currency)}
+              <AdjustmentNote ticket={payable} />
+            </dd>
             <dt>Pagado</dt>
             <dd>{formatMoney(obligation.paidCents, obligation.currency)}</dd>
             <dt>Saldo</dt>
@@ -193,11 +197,20 @@ function PaymentDialog({
   const { registerPayment } = usePayments();
   const propose = useProposedGloss();
   const { input, patch, errors, setErrors, attach } = usePaymentForm(obligation.currency, propose([row]));
+  const [adjust, setAdjust] = useState<AdjustmentInput | null>(null);
+  const [adjustErrors, setAdjustErrors] = useState<Partial<Record<keyof AdjustmentInput, string>>>({});
+  // Con un ajuste válido, el saldo y la glosa propuesta usan el importe recalculado.
+  const adjustedAmount = previewAdjustedAmount(row.payable, adjust);
+  const balance = adjustedAmount === null ? obligation.balanceCents : adjustedAmount - obligation.paidCents;
+  const glossRow = adjustedAmount === null || !adjust ? row : { ...row, payable: { ...row.payable, amountCents: adjustedAmount, loadGrams: (parseScaled(adjust.quantity, 3) ?? 0n) * (row.payable.unit === "t" ? 1000n : 1n) } };
 
   const submit = () => {
-    const result = registerPayment([row.ticket.id], input);
+    const result = registerPayment([row.ticket.id], input, undefined, adjust ? { [row.ticket.id]: adjust } : undefined);
     if (result.ok) onRegistered();
-    else setErrors(result.errors);
+    else {
+      setErrors(result.errors);
+      setAdjustErrors(result.adjustmentErrors?.[row.ticket.id] ?? {});
+    }
   };
 
   return (
@@ -205,7 +218,7 @@ function PaymentDialog({
       open
       onClose={onClose}
       title="Registrar pago"
-      description={`Saldo pendiente: ${formatMoney(obligation.balanceCents, obligation.currency)}. Todos los campos son obligatorios salvo las observaciones.`}
+      description={`Saldo pendiente: ${formatMoney(balance, obligation.currency)}${adjustedAmount !== null ? " con el ajuste" : ""}. Todos los campos son obligatorios salvo las observaciones.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -222,16 +235,25 @@ function PaymentDialog({
           {errors.form}
         </Alert>
       )}
+      <AdjustmentEditor
+        ticket={row.payable}
+        draft={adjust}
+        errors={adjustErrors}
+        onChange={(draft) => {
+          setAdjust(draft);
+          setAdjustErrors({});
+        }}
+      />
       <PaymentFields
         input={input}
         patch={patch}
         errors={errors}
         attach={attach}
         applied={previewApplied(input, obligation)}
-        limitCents={obligation.balanceCents}
+        limitCents={balance}
         targetCurrency={obligation.currency}
         target="la boleta"
-        onRegenerateGloss={() => patch({ gloss: propose([row]) })}
+        onRegenerateGloss={() => patch({ gloss: propose([glossRow]) })}
       />
     </Dialog>
   );

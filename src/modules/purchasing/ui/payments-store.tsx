@@ -6,19 +6,38 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { currentUser } from "@/modules/access";
 import { businessUnitIdFor, useCatalogs, type Issuer } from "@/modules/catalogs";
 import { ticketAmountCents, ticketLoadGrams, useTickets, type Ticket } from "@/modules/intake";
-import { obligationFor, validateBatchPayment, validateReversal, type BatchValidation, type ReversalValidation } from "../domain/payments";
-import type { Obligation, PayableTicket, Payment, PaymentInput, ReversalInput } from "../domain/types";
+import {
+  applyAdjustment,
+  effectiveAdjustment,
+  obligationFor,
+  validateAdjustment,
+  validateBatchPayment,
+  validateReversal,
+  type BatchValidation,
+  type ReversalValidation,
+} from "../domain/payments";
+import { divideRounded, parseScaled } from "@/shared/money";
+import type { AdjustmentInput, LoadAdjustment, Obligation, PayableTicket, Payment, PaymentInput, ReversalInput } from "../domain/types";
 import { seedPayments } from "../mock/seed";
 
 export type PayableRow = { ticket: Ticket; payable: PayableTicket; obligation: Obligation | null };
 
-export type RegisterResult = { ok: true; payment: Payment } | Extract<BatchValidation, { ok: false }>;
+export type AdjustmentErrors = Record<string, Partial<Record<keyof AdjustmentInput, string>>>;
+
+export type RegisterResult =
+  | { ok: true; payment: Payment }
+  | (Extract<BatchValidation, { ok: false }> & { adjustmentErrors?: AdjustmentErrors });
 
 type PaymentsContextValue = {
   payments: Payment[];
   rows: PayableRow[];
   /** Registra un comprobante para una o varias boletas. Sin `manual`, reparte de la más antigua a la más nueva. */
-  registerPayment: (ticketIds: string[], input: PaymentInput, manual?: Record<string, string>) => RegisterResult;
+  adjustments: LoadAdjustment[];
+  /**
+   * Registra un comprobante para una o varias boletas. Sin `manual`, reparte de la más antigua a la más nueva.
+   * `adjust` ajusta el líquido pagable de algunas boletas en el mismo acto (IND-03.07).
+   */
+  registerPayment: (ticketIds: string[], input: PaymentInput, manual?: Record<string, string>, adjust?: Record<string, AdjustmentInput>) => RegisterResult;
   /** Revierte un pago completo: queda en el historial pero deja de contar en lo pagado. */
   reversePayment: (paymentId: string, input: ReversalInput) => ReversalValidation;
 };
@@ -29,7 +48,11 @@ export function todayInLaPaz(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz" }).format(new Date());
 }
 
+/** La boleta vista desde compras, sin ajustes. */
 export function toPayable(ticket: Ticket, issuers: Issuer[]): PayableTicket {
+  const unit = ticket.fields.quantityUnit;
+  const netKg = parseScaled(ticket.fields.netKg, 3);
+  const amountCents = ticketAmountCents(ticket.fields);
   return {
     id: ticket.id,
     supplierId: ticket.fields.supplierId,
@@ -39,15 +62,27 @@ export function toPayable(ticket: Ticket, issuers: Issuer[]): PayableTicket {
     loadGrams: ticketLoadGrams(ticket.fields),
     approved: ticket.status === "approved",
     currency: ticket.fields.currency,
-    amountCents: ticketAmountCents(ticket.fields),
+    amountCents,
+    unit,
+    baseQuantity: parseScaled(ticket.fields.quantity, 3),
+    netQuantity: netKg === null ? null : unit === "kg" ? netKg : divideRounded(netKg, 1000n),
+    unitPriceCents: parseScaled(ticket.fields.price, 2),
+    baseAmountCents: amountCents,
   };
+}
+
+/** La boleta con su ajuste vigente aplicado. */
+function payableWithAdjustments(ticket: Ticket, issuers: Issuer[], adjustments: LoadAdjustment[], payments: Payment[]): PayableTicket {
+  return applyAdjustment(toPayable(ticket, issuers), effectiveAdjustment(ticket.id, adjustments, payments));
 }
 
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   const tickets = useTickets();
   const { issuers } = useCatalogs();
   const [payments, setPayments] = useState<Payment[]>(() => seedPayments(tickets));
+  const [adjustments, setAdjustments] = useState<LoadAdjustment[]>([]);
   const paymentsRef = useRef(payments);
+  const adjustmentsRef = useRef(adjustments);
   const ticketsRef = useRef(tickets);
   const issuersRef = useRef(issuers);
 
@@ -60,32 +95,62 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [tickets]);
 
   useEffect(() => {
+    adjustmentsRef.current = adjustments;
+  }, [adjustments]);
+
+  useEffect(() => {
     issuersRef.current = issuers;
   }, [issuers]);
 
   const rows = useMemo(
     () =>
       tickets.map((ticket) => {
-        const payable = toPayable(ticket, issuers);
+        const payable = payableWithAdjustments(ticket, issuers, adjustments, payments);
         return { ticket, payable, obligation: obligationFor(payable, payments) };
       }),
-    [tickets, issuers, payments],
+    [tickets, issuers, adjustments, payments],
   );
 
-  const registerPayment = useCallback((ticketIds: string[], input: PaymentInput, manual?: Record<string, string>): RegisterResult => {
+  const registerPayment = useCallback((ticketIds: string[], input: PaymentInput, manual?: Record<string, string>, adjust?: Record<string, AdjustmentInput>): RegisterResult => {
     if (!currentUser.canRegisterPayments) return { ok: false, errors: { form: "No tienes permiso para registrar pagos." }, allocationErrors: {} };
     const selected = ticketIds.map((id) => ticketsRef.current.find((ticket) => ticket.id === id));
     if (selected.some((ticket) => !ticket)) return { ok: false, errors: { form: "Alguna boleta ya no existe." }, allocationErrors: {} };
     // Se valida contra los pagos vigentes al confirmar, no contra los que había al abrir el formulario.
+    const paymentId = `pay-${crypto.randomUUID().slice(0, 8)}`;
+    const now = new Date().toISOString();
+    const adjustmentErrors: AdjustmentErrors = {};
+    const newAdjustments: LoadAdjustment[] = [];
     const entries = (selected as Ticket[]).map((ticket) => {
-      const payable = toPayable(ticket, issuersRef.current);
+      let payable = payableWithAdjustments(ticket, issuersRef.current, adjustmentsRef.current, paymentsRef.current);
+      const draft = adjust?.[ticket.id];
+      if (draft) {
+        const check = validateAdjustment(draft, payable);
+        if (!check.ok) adjustmentErrors[ticket.id] = check.errors;
+        else {
+          const adjustment: LoadAdjustment = {
+            id: `aj-${crypto.randomUUID().slice(0, 8)}`,
+            ticketId: ticket.id,
+            paymentId,
+            quantity: check.quantity,
+            previousQuantity: payable.adjustment?.quantity ?? payable.baseQuantity!,
+            reason: draft.reason.trim(),
+            adjustedBy: currentUser.name,
+            recordedAt: now,
+          };
+          newAdjustments.push(adjustment);
+          payable = applyAdjustment(payable, adjustment);
+        }
+      }
       return { ticket: payable, obligation: obligationFor(payable, paymentsRef.current) };
     });
+    if (Object.keys(adjustmentErrors).length > 0) {
+      return { ok: false, errors: { form: "Revisa el ajuste del líquido pagable." }, allocationErrors: {}, adjustmentErrors };
+    }
     const result = validateBatchPayment(input, entries, todayInLaPaz(), manual);
     if (!result.ok) return result;
     if (!input.receipt || !input.method) return { ok: false, errors: { form: "Faltan datos." }, allocationErrors: {} };
     const payment: Payment = {
-      id: `pay-${crypto.randomUUID().slice(0, 8)}`,
+      id: paymentId,
       paidOn: input.paidOn,
       amountCents: result.amountCents,
       currency: input.currency,
@@ -101,8 +166,12 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       receipt: input.receipt,
       notes: input.notes.trim(),
       recordedBy: currentUser.name,
-      recordedAt: new Date().toISOString(),
+      recordedAt: now,
     };
+    if (newAdjustments.length > 0) {
+      adjustmentsRef.current = [...adjustmentsRef.current, ...newAdjustments];
+      setAdjustments(adjustmentsRef.current);
+    }
     paymentsRef.current = [...paymentsRef.current, payment];
     setPayments(paymentsRef.current);
     return { ok: true, payment };
@@ -123,7 +192,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
-  const value = useMemo(() => ({ payments, rows, registerPayment, reversePayment }), [payments, rows, registerPayment, reversePayment]);
+  const value = useMemo(
+    () => ({ payments, adjustments, rows, registerPayment, reversePayment }),
+    [payments, adjustments, rows, registerPayment, reversePayment],
+  );
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }
 

@@ -78,6 +78,25 @@ export type Obligation = {
 };
 
 /** Boleta vista desde compras: solo lo necesario para pagarla. */
+export type QuantityUnit = "t" | "kg";
+
+/**
+ * Ajuste excepcional del líquido pagable decidido al pagar (IND-03.07): quita o reduce el descuento por calidad.
+ * Cantidades en la unidad de la carga de la boleta, con 3 decimales. La boleta no cambia.
+ */
+export type LoadAdjustment = {
+  id: string;
+  ticketId: string;
+  paymentId: string;
+  quantity: bigint;
+  previousQuantity: bigint;
+  reason: string;
+  adjustedBy: string;
+  recordedAt: string;
+};
+
+export type AdjustmentInput = { quantity: string; reason: string };
+
 export type PayableTicket = {
   id: string;
   supplierId: string;
@@ -90,7 +109,18 @@ export type PayableTicket = {
   loadGrams: bigint | null;
   approved: boolean;
   currency: Currency;
+  /** Importe vigente: el de la boleta o el recalculado por un ajuste. */
   amountCents: bigint | null;
+  unit: QuantityUnit;
+  /** Carga registrada en la boleta (3 decimales, en `unit`). */
+  baseQuantity: bigint | null;
+  /** Peso neto en `unit` (3 decimales): tope del ajuste. */
+  netQuantity: bigint | null;
+  unitPriceCents: bigint | null;
+  /** Importe según la boleta, sin ajustes. */
+  baseAmountCents: bigint | null;
+  /** Ajuste vigente, si lo hay. */
+  adjustment?: LoadAdjustment;
 };
 
 export type PayableEntry = { ticket: PayableTicket; obligation: Obligation | null };

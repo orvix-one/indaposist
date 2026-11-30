@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   allocateOldestFirst,
+  applyAdjustment,
+  effectiveAdjustment,
+  validateAdjustment,
   validateReversal,
   appliedTo,
   batchBlocker,
@@ -29,6 +32,11 @@ function ticket(overrides: Partial<PayableTicket> = {}): PayableTicket {
     approved: true,
     currency: "BOB",
     amountCents: 1_000_000n,
+    unit: "t",
+    baseQuantity: 10_000n,
+    netQuantity: 10_500n,
+    unitPriceCents: 10_000n,
+    baseAmountCents: 1_000_000n,
     ...overrides,
   };
 }
@@ -277,5 +285,43 @@ describe("reversión de un pago", () => {
   it("no revierte un pago ya revertido", () => {
     const result = validateReversal({ reversedOn: "2026-11-28", reason: "Otra vez" }, payment("bl-1", 1n, { reversal }), TODAY);
     assert.equal(!result.ok && result.errors.form, "El pago ya está revertido.");
+  });
+});
+
+describe("ajuste del líquido pagable", () => {
+  // 26,970 t de carga, 27,450 t de neto, Bs 2.150,00/t: importe Bs 57.985,50.
+  const base = ticket({ baseQuantity: 26_970n, netQuantity: 27_450n, unitPriceCents: 215_000n, amountCents: 5_798_550n, baseAmountCents: 5_798_550n, loadGrams: 26_970_000n });
+  const adjustment = { id: "aj-1", ticketId: "bl-1", paymentId: "p-1", quantity: 27_450n, previousQuantity: 26_970n, reason: "Afinidad con el proveedor", adjustedBy: "Lucía Méndez", recordedAt: "2026-11-30T10:00:00Z" };
+
+  it("quitar todo el descuento recalcula el importe con el precio de la boleta", () => {
+    const adjusted = applyAdjustment(base, adjustment);
+    assert.equal(adjusted.amountCents, 5_901_750n);
+    assert.equal(adjusted.loadGrams, 27_450_000n);
+    assert.equal(obligationFor(adjusted, [])!.balanceCents - obligationFor(base, [])!.balanceCents, 103_200n);
+  });
+
+  it("acepta valores entre la carga y el neto, con motivo", () => {
+    assert.deepEqual(validateAdjustment({ quantity: "27,2", reason: "Buen cumplimiento" }, base), { ok: true, quantity: 27_200n });
+  });
+
+  it("rechaza valores fuera de rango, sin cambio o sin motivo", () => {
+    const below = validateAdjustment({ quantity: "26,9", reason: "Motivo válido" }, base);
+    assert.ok(!below.ok && below.errors.quantity?.includes("26,97 t"));
+    const above = validateAdjustment({ quantity: "27,5", reason: "Motivo válido" }, base);
+    assert.ok(!above.ok && above.errors.quantity?.includes("27,45 t"));
+    const same = validateAdjustment({ quantity: "26,97", reason: "Motivo válido" }, base);
+    assert.ok(!same.ok && same.errors.quantity);
+    const noReason = validateAdjustment({ quantity: "27,45", reason: "" }, base);
+    assert.ok(!noReason.ok && noReason.errors.reason);
+  });
+
+  it("deja de aplicarse si se revierte el pago que lo originó", () => {
+    assert.equal(effectiveAdjustment("bl-1", [adjustment], [{ id: "p-1" }]), adjustment);
+    assert.equal(effectiveAdjustment("bl-1", [adjustment], [{ id: "p-1", reversal: { reversedOn: "2026-11-30", reason: "Error", reversedBy: "x", recordedAt: "y" } }]), undefined);
+  });
+
+  it("un ajuste posterior reemplaza al anterior", () => {
+    const later = { ...adjustment, id: "aj-2", paymentId: "p-2", quantity: 27_200n, recordedAt: "2026-11-30T12:00:00Z" };
+    assert.equal(effectiveAdjustment("bl-1", [adjustment, later], [{ id: "p-1" }, { id: "p-2" }])?.id, "aj-2");
   });
 });
