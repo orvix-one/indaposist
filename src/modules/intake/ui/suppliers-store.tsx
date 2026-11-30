@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createMemoryRepository } from "@/modules/catalogs";
+import { restoredSlice, saveSlice } from "@/shared/persistence";
 import { cleanSupplier, validateSupplier, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
 import { seedSuppliers } from "../mock/supplier-seed";
 
@@ -22,7 +23,7 @@ export type SupplierReferenceCheck = (supplierId: string) => boolean;
 
 const SuppliersContext = createContext<SuppliersContextValue | null>(null);
 export function SuppliersProvider({ children }: { children: ReactNode }) {
-  const [repo] = useState(() => createMemoryRepository<Supplier, SupplierInput>(seedSuppliers, { prefix: "sup" }));
+  const [repo] = useState(() => createMemoryRepository<Supplier, SupplierInput>(restoredSlice<Supplier[]>("suppliers") ?? seedSuppliers, { prefix: "sup" }));
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const checksRef = useRef(new Set<SupplierReferenceCheck>());
@@ -42,6 +43,10 @@ export function SuppliersProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
   }, [repo]);
+
+  useEffect(() => {
+    if (!loading) saveSlice("suppliers", suppliers);
+  }, [suppliers, loading]);
 
   const save = useCallback<SuppliersContextValue["save"]>(
     async (input, id) => {

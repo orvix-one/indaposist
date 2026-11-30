@@ -2,7 +2,7 @@
 
 import { ArrowRight, FilePen, Package, ScanSearch, Send, Upload } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Card, CardBody, CardHeader, Mono, PageHeader, Stat, StatGrid, buttonClass } from "@/shared/ui";
 import { parseDecimal, pendingVerification } from "../domain/rules";
 import { currentUser } from "@/modules/access";
@@ -10,7 +10,8 @@ import { useIntake } from "./intake-store";
 import { formatInstant, formatKg, historyLabels } from "./labels";
 import styles from "./intake.module.css";
 
-export function IntakeOverview() {
+/* `children` permite que la ruta sume el resumen de compras y ventas debajo de los indicadores de recepción. */
+export function IntakeOverview({ children }: { children?: ReactNode }) {
   const { tickets } = useIntake();
 
   const stats = useMemo(() => {
@@ -29,7 +30,7 @@ export function IntakeOverview() {
 
   return (
     <>
-      <PageHeader title={`Hola, ${currentUser.name.split(" ")[0]}`} description="Resumen de la recepción de boletas de la campaña en curso." />
+      <PageHeader title={`Hola, ${currentUser.name.split(" ")[0]}`} description="Resumen de la operación: recepción, lo que se debe a proveedores y lo que falta cobrar." />
 
       <div className={styles.overview}>
         <StatGrid>
@@ -38,6 +39,8 @@ export function IntakeOverview() {
           <Stat label="En revisión" icon={<Send aria-hidden />} value={stats.inReview} meta="Esperando a Administración" />
           <Stat label="Líquido aprobado" icon={<Package aria-hidden />} value={formatKg(stats.approvedKg)} unit="kg" meta="Boletas aprobadas" />
         </StatGrid>
+
+        {children}
 
         <div className={styles.overviewGrid}>
           <Card>

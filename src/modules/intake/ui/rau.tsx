@@ -2,9 +2,12 @@
 
 /* Piezas de interfaz del RAU (IND-02.16): marcas, barra de consumo y texto del límite. */
 
+import { useMemo } from "react";
 import { Badge, type Tone } from "@/shared/ui";
-import { RAU_TONNES_PER_HECTARE, formatTonnes, usedPercent, type RauStatus, type RauUsage } from "../domain/rau";
+import { RAU_TONNES_PER_HECTARE, formatTonnes, supplierRauUsage, usedPercent, worstRauStatus, type RauStatus, type RauUsage } from "../domain/rau";
 import { hasRau, type SupplierInput } from "../domain/supplier";
+import { useTickets } from "./intake-store";
+import { useSuppliers } from "./suppliers-store";
 import styles from "./suppliers.module.css";
 
 export const rauStatusMeta: Record<RauStatus, { label: string; tone: Tone }> = {
@@ -59,4 +62,23 @@ export function RauMeter({ usage }: { usage: RauUsage }) {
       <span style={{ width: `${Math.min(percent, 100)}%` }} />
     </div>
   );
+}
+
+export type RauAlert = { supplierId: string; supplierName: string; status: "near" | "exceeded"; usedGrams: bigint; limitGrams: bigint | null };
+
+/** Proveedores activos cuyos RAU están cerca o por encima del límite en la campaña dada, los superados primero. */
+export function useRauAlerts(campaignId: string): RauAlert[] {
+  const { suppliers } = useSuppliers();
+  const tickets = useTickets();
+  return useMemo(() => {
+    if (!campaignId) return [];
+    return suppliers
+      .filter((supplier) => supplier.active && hasRau(supplier))
+      .map((supplier) => {
+        const usage = supplierRauUsage(supplier, tickets, campaignId);
+        return { supplierId: supplier.id, supplierName: supplier.name, status: worstRauStatus(usage), usedGrams: usage.total.usedGrams, limitGrams: usage.total.limitGrams };
+      })
+      .filter((alert): alert is RauAlert => alert.status === "near" || alert.status === "exceeded")
+      .sort((a, b) => (a.status === b.status ? a.supplierName.localeCompare(b.supplierName, "es") : a.status === "exceeded" ? -1 : 1));
+  }, [suppliers, tickets, campaignId]);
 }
