@@ -3,10 +3,14 @@
 /* Ventas en memoria mientras no hay persistencia. Se reinician al recargar, igual que las boletas y los pagos. */
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { currentUser } from "@/modules/access";
 import { cleanCustomer, validateCustomer, type Customer, type CustomerErrors, type CustomerInput } from "../domain/customer";
+import { receivableFor, validateDispatch, type Dispatch, type DispatchErrors, type DispatchInput, type Receivable } from "../domain/dispatch";
 import { seedCustomers } from "../mock/customer-seed";
+import { seedDispatches } from "../mock/dispatch-seed";
 
 export type CustomerSaveResult = { ok: true; row: Customer } | { ok: false; errors: CustomerErrors };
+export type DispatchSaveResult = { ok: true; row: Dispatch } | { ok: false; errors: DispatchErrors };
 
 type SalesContextValue = {
   customers: Customer[];
@@ -14,17 +18,47 @@ type SalesContextValue = {
   removeCustomer: (id: string) => boolean;
   /** Motivo por el que un cliente no puede eliminarse, o null. */
   customerUsage: (id: string) => string | null;
+  dispatches: Dispatch[];
+  /** Cuentas por cobrar de los despachos confirmados. */
+  receivables: Receivable[];
+  /** Guarda un borrador. Un despacho confirmado ya no se edita. */
+  saveDispatch: (input: DispatchInput, id?: string) => DispatchSaveResult;
+  /** Guarda y confirma: genera la cuenta por cobrar. Confirmar dos veces conserva una sola. */
+  confirmDispatch: (input: DispatchInput, id?: string) => DispatchSaveResult;
+  removeDispatch: (id: string) => boolean;
 };
 
 const SalesContext = createContext<SalesContextValue | null>(null);
 
+export function todayInLaPaz(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz" }).format(new Date());
+}
+
+function cleanDispatch(input: DispatchInput): DispatchInput {
+  const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
+  return {
+    ...input,
+    documentNumber: tidy(input.documentNumber),
+    destination: tidy(input.destination),
+    notes: input.notes.trim(),
+    lines: input.lines.map((line) => ({ ...line, quantity: line.quantity.trim(), price: line.price.trim() })),
+  };
+}
+
 export function SalesProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>(seedCustomers);
+  const [dispatches, setDispatches] = useState<Dispatch[]>(seedDispatches);
   const customersRef = useRef(customers);
+  const dispatchesRef = useRef(dispatches);
 
   const commitCustomers = (next: Customer[]) => {
     customersRef.current = next;
     setCustomers(next);
+  };
+
+  const commitDispatches = (next: Dispatch[]) => {
+    dispatchesRef.current = next;
+    setDispatches(next);
   };
 
   const saveCustomer = useCallback((input: CustomerInput, id?: string): CustomerSaveResult => {
@@ -44,8 +78,10 @@ export function SalesProvider({ children }: { children: ReactNode }) {
     return { ok: true, row };
   }, []);
 
-  // Los despachos (IND-04.02) bloquearán la eliminación de clientes con movimientos.
-  const customerUsage = useCallback((id: string): string | null => (customersRef.current.some((row) => row.id === id) ? null : "El cliente ya no existe."), []);
+  const customerUsage = useCallback((id: string): string | null => {
+    const count = dispatchesRef.current.filter((row) => row.customerId === id).length;
+    return count > 0 ? `Tiene ${count} despacho${count === 1 ? "" : "s"}.` : null;
+  }, []);
 
   const removeCustomer = useCallback(
     (id: string) => {
@@ -56,7 +92,47 @@ export function SalesProvider({ children }: { children: ReactNode }) {
     [customerUsage],
   );
 
-  const value = useMemo(() => ({ customers, saveCustomer, removeCustomer, customerUsage }), [customers, saveCustomer, removeCustomer, customerUsage]);
+  const persist = useCallback((input: DispatchInput, id: string | undefined, mode: "draft" | "confirm"): DispatchSaveResult => {
+    const current = id ? dispatchesRef.current.find((row) => row.id === id) : undefined;
+    if (id && !current) return { ok: false, errors: { form: "El despacho ya no existe." } };
+    // Confirmar de nuevo no crea otra cuenta por cobrar: devuelve el despacho ya confirmado.
+    if (current?.status === "confirmed") {
+      return mode === "confirm" ? { ok: true, row: current } : { ok: false, errors: { form: "Un despacho confirmado no se edita." } };
+    }
+    if (mode === "confirm" && !currentUser.canConfirmDispatches) return { ok: false, errors: { form: "No tienes permiso para confirmar despachos." } };
+    const validation = validateDispatch(input, mode, {
+      existing: dispatchesRef.current,
+      selfId: id,
+      today: todayInLaPaz(),
+      customerIds: customersRef.current.map((row) => row.id),
+    });
+    if (!validation.ok) return validation;
+    const now = new Date().toISOString();
+    const clean = cleanDispatch(input);
+    const confirmation = mode === "confirm" ? { status: "confirmed" as const, confirmedAt: now, confirmedBy: currentUser.name } : { status: "draft" as const };
+    const row: Dispatch = current
+      ? { ...current, ...clean, ...confirmation, updatedAt: now }
+      : { ...clean, ...confirmation, id: `dsp-${crypto.randomUUID().slice(0, 8)}`, createdAt: now, updatedAt: now };
+    commitDispatches(current ? dispatchesRef.current.map((item) => (item.id === row.id ? row : item)) : [...dispatchesRef.current, row]);
+    return { ok: true, row };
+  }, []);
+
+  const saveDispatch = useCallback((input: DispatchInput, id?: string) => persist(input, id, "draft"), [persist]);
+  const confirmDispatch = useCallback((input: DispatchInput, id?: string) => persist(input, id, "confirm"), [persist]);
+
+  const removeDispatch = useCallback((id: string) => {
+    const current = dispatchesRef.current.find((row) => row.id === id);
+    if (!current || current.status !== "draft") return false;
+    commitDispatches(dispatchesRef.current.filter((row) => row.id !== id));
+    return true;
+  }, []);
+
+  const receivables = useMemo(() => dispatches.map((row) => receivableFor(row)).filter((row): row is Receivable => row !== null), [dispatches]);
+
+  const value = useMemo(
+    () => ({ customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch }),
+    [customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch],
+  );
   return <SalesContext.Provider value={value}>{children}</SalesContext.Provider>;
 }
 

@@ -7,4 +7,5 @@ export const currentUser = {
   canDecideTickets: true,
   canRegisterPayments: true,
   canReversePayments: true,
+  canConfirmDispatches: true,
 };
