@@ -131,6 +131,35 @@ export function weightChecks(fields: TicketFields) {
   };
 }
 
+/** Carga máxima creíble de un camión, en toneladas (provisional, D07). */
+export const MAX_TRUCK_TONNES = 60;
+
+export type LoadCheck = {
+  /** Cómo se leyó la carga, por ejemplo «27,256 t», o null si no es un número válido. */
+  reading: string | null;
+  warnings: string[];
+};
+
+/**
+ * Revisa la carga a pagar: muestra cómo se leyó y avisa si es inverosímil. En Bolivia el punto separa miles,
+ * así que «27.256» se lee como 27.256 t y no como 27,256 t; estos avisos lo hacen visible (IND-00.11).
+ */
+export function checkLoad(fields: Pick<TicketFields, "quantity" | "quantityUnit" | "netKg">): LoadCheck {
+  const quantity = parseScaled(fields.quantity, QUANTITY_DECIMALS);
+  if (quantity === null) return { reading: null, warnings: [] };
+  const reading = `${formatScaled(quantity, QUANTITY_DECIMALS, 0)} ${fields.quantityUnit}`;
+  const grams = fields.quantityUnit === "kg" ? quantity : quantity * 1000n;
+  const warnings: string[] = [];
+  const net = parseScaled(fields.netKg, QUANTITY_DECIMALS);
+  const decimalHint = fields.quantity.includes(".") && !fields.quantity.includes(",") ? " Si quisiste escribir decimales, usa coma: 27,256." : "";
+  if (grams > BigInt(MAX_TRUCK_TONNES) * 1_000_000n) {
+    warnings.push(`Más de ${MAX_TRUCK_TONNES} t no entra en un camión.${decimalHint}`);
+  } else if (net !== null && grams > net + 1_000n) {
+    warnings.push(`La carga supera el peso neto (${formatScaled(net, QUANTITY_DECIMALS, 0)} kg).${decimalHint}`);
+  }
+  return { reading, warnings };
+}
+
 export function lowConfidenceFields(suggestions: Suggestions): FieldPath[] {
   return (Object.entries(suggestions) as [FieldPath, { confidence: number }][])
     .filter(([, suggestion]) => suggestion.confidence < CONFIDENCE_THRESHOLD)

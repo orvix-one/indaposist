@@ -6,8 +6,8 @@
 
 import { collectBlobUrls, replaceStrings } from "./rehydrate";
 
-/** Subir al cambiar la forma de los datos guardados: lo guardado con otra versión se descarta. */
-export const SNAPSHOT_VERSION = 1;
+/** Subir al cambiar la forma o los datos de ejemplo: lo guardado con otra versión se descarta. 2: campaña de ejemplo hasta diciembre. */
+export const SNAPSHOT_VERSION = 2;
 
 const DB_NAME = "indapo-prueba";
 const SLICES = "slices";

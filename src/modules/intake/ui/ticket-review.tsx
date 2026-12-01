@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { currentUser } from "@/modules/access";
 import { businessUnitIdFor, campaignLabel, selectableOptions, useCatalogs } from "@/modules/catalogs";
 import { CURRENCIES, currencySymbol, formatMoney } from "@/shared/money";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import {
   Alert,
   Badge,
@@ -31,6 +32,7 @@ import {
   formLayout,
 } from "@/shared/ui";
 import {
+  checkLoad,
   hasIssues,
   isEditable,
   liquidQuantity,
@@ -238,12 +240,7 @@ function ReviewScreen({ ticket, children }: { ticket: Ticket; children?: ReactNo
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [save]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  useUnsavedChanges(dirty);
 
   const status = ticketStatusMeta[ticket.status];
   const submitAmount = ticketAmountCents(fields);
@@ -767,6 +764,7 @@ function AmountCard({
   const patch = (values: Partial<TicketFields>) => setFields((current) => ({ ...current, ...values }));
   const fromLiquid = liquidQuantity(fields, fields.quantityUnit);
   const amount = ticketAmountCents(fields);
+  const load = checkLoad(fields);
 
   return (
     <Card>
@@ -786,10 +784,15 @@ function AmountCard({
               numeric
               trailing={fields.quantityUnit}
               hint={
-                fromLiquid && fromLiquid !== fields.quantity ? (
-                  <Button size="sm" variant="ghost" leadingIcon={<ArrowDownToLine aria-hidden />} onClick={() => setValue("quantity", fromLiquid)}>
-                    Usar peso líquido ({fromLiquid} {fields.quantityUnit})
-                  </Button>
+                load.reading || (fromLiquid && fromLiquid !== fields.quantity) ? (
+                  <span className={styles.supplierHint}>
+                    {load.reading && <span>Se lee como {load.reading}</span>}
+                    {fromLiquid && fromLiquid !== fields.quantity && (
+                      <Button size="sm" variant="ghost" leadingIcon={<ArrowDownToLine aria-hidden />} onClick={() => setValue("quantity", fromLiquid)}>
+                        Usar peso líquido ({fromLiquid} {fields.quantityUnit})
+                      </Button>
+                    )}
+                  </span>
                 ) : undefined
               }
             />
@@ -825,6 +828,13 @@ function AmountCard({
               <Radio name="modality" label="Cerrada" checked={fields.modality === "closed"} onChange={() => patch({ modality: "closed" })} />
             </div>
           </Field>
+          {load.warnings.length > 0 && (
+            <div className={formLayout.spanFull}>
+              <Alert tone="warning" title="Revisa la carga">
+                {load.warnings.join(" ")}
+              </Alert>
+            </div>
+          )}
           <dl className={cx(styles.summary, styles.amountSummary)}>
             <dt>{approved ? "Importe registrado" : "Importe"}</dt>
             <dd className={styles.summaryStrong}>{amount === null ? "Completa carga y precio" : formatMoney(amount, fields.currency)}</dd>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canTransition,
+  checkLoad,
   findDuplicateTicket,
   liquidQuantity,
   parseDecimal,
@@ -178,5 +179,27 @@ describe("ticketLoadGrams", () => {
     assert.equal(ticketLoadGrams({ quantity: "26,97", quantityUnit: "t" }), 26_970_000n);
     assert.equal(ticketLoadGrams({ quantity: "26.970", quantityUnit: "kg" }), 26_970_000n);
     assert.equal(ticketLoadGrams({ quantity: "", quantityUnit: "t" }), null);
+  });
+});
+
+describe("checkLoad", () => {
+  const load = (quantity: string, quantityUnit: "t" | "kg" = "t", netKg = "27.891") => checkLoad({ quantity, quantityUnit, netKg });
+
+  it("muestra cómo se leyó la carga", () => {
+    assert.deepEqual(load("27,256"), { reading: "27,256 t", warnings: [] });
+    assert.equal(load("27256", "kg").reading, "27.256 kg");
+    assert.deepEqual(load(""), { reading: null, warnings: [] });
+  });
+
+  it("avisa cuando un punto convierte toneladas en miles", () => {
+    const result = load("27.256");
+    assert.equal(result.reading, "27.256 t");
+    assert.deepEqual(result.warnings, ["Más de 60 t no entra en un camión. Si quisiste escribir decimales, usa coma: 27,256."]);
+  });
+
+  it("avisa cuando la carga supera el peso neto", () => {
+    assert.deepEqual(load("28,5").warnings, ["La carga supera el peso neto (27.891 kg)."]);
+    assert.deepEqual(load("27,891").warnings, []);
+    assert.deepEqual(load("27.900", "kg").warnings, ["La carga supera el peso neto (27.891 kg). Si quisiste escribir decimales, usa coma: 27,256."]);
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { RemoveDialog, campaignLabel, useCatalogs } from "@/modules/catalogs";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import {
   Alert,
   AttachmentSlot,
@@ -87,7 +88,9 @@ function newRau(): Rau {
 function SupplierForm({ record }: { record?: Supplier }) {
   const router = useRouter();
   const { save, remove, usage } = useSuppliers();
-  const [values, setValues] = useState<SupplierInput>(() => (record ? valuesOf(record) : EMPTY_SUPPLIER));
+  const [initial] = useState<SupplierInput>(() => (record ? valuesOf(record) : EMPTY_SUPPLIER));
+  const [values, setValues] = useState<SupplierInput>(initial);
+  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial));
   const [errors, setErrors] = useState<SupplierErrors>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
