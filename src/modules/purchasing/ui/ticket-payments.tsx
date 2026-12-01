@@ -240,7 +240,12 @@ function PaymentDialog({
   // Con un ajuste válido, el saldo y la glosa propuesta usan el importe recalculado.
   const adjustedAmount = previewAdjustedAmount(row.payable, adjust);
   const balance = adjustedAmount === null ? obligation.balanceCents : adjustedAmount - obligation.paidCents;
-  const glossRow = adjustedAmount === null || !adjust ? row : { ...row, payable: { ...row.payable, amountCents: adjustedAmount, loadGrams: (parseScaled(adjust.quantity, 3) ?? 0n) * (row.payable.unit === "t" ? 1000n : 1n) } };
+  const rowWith = (draft: AdjustmentInput | null): PayableRow => {
+    const amount = previewAdjustedAmount(row.payable, draft);
+    if (amount === null || !draft) return row;
+    return { ...row, payable: { ...row.payable, amountCents: amount, loadGrams: (parseScaled(draft.quantity, 3) ?? 0n) * (row.payable.unit === "t" ? 1000n : 1n) } };
+  };
+  const glossRow = rowWith(adjust);
 
   const submit = () => {
     const result = registerPayment([row.ticket.id], input, undefined, adjust ? { [row.ticket.id]: adjust } : undefined);
@@ -278,6 +283,8 @@ function PaymentDialog({
         draft={adjust}
         errors={adjustErrors}
         onChange={(draft) => {
+          // La glosa sigue al ajuste mientras nadie la haya editado a mano.
+          if (input.gloss === propose([glossRow], input.kind)) patch({ gloss: propose([rowWith(draft)], input.kind) });
           setAdjust(draft);
           setAdjustErrors({});
         }}

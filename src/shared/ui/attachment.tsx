@@ -65,7 +65,7 @@ export function AttachmentSlot({
       <div className={styles.chosen} id={id}>
         <AttachmentLink attachment={attachment} />
         {!disabled && (
-          <Button size="sm" variant="ghost" iconOnly aria-label={`Quitar: ${title.toLowerCase()}`} onClick={() => onChange(null)}>
+          <Button size="sm" variant="ghost" iconOnly aria-label={`Quitar ${attachment.name}`} onClick={() => onChange(null)}>
             <X aria-hidden />
           </Button>
         )}

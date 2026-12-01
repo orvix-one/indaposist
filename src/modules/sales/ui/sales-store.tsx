@@ -44,6 +44,8 @@ type SalesContextValue = {
   /** Guarda y confirma: genera la cuenta por cobrar. Confirmar dos veces conserva una sola. */
   confirmDispatch: (input: DispatchInput, id?: string) => DispatchSaveResult;
   removeDispatch: (id: string) => boolean;
+  /** Errores que impedirían confirmar el despacho, sin guardar nada; null si se puede confirmar. */
+  checkDispatch: (input: DispatchInput, id?: string) => DispatchErrors | null;
   collections: Collection[];
   /**
    * Registra un cobro y lo aplica FIFO con los saldos vigentes. `shown` es la distribución que vio el usuario:
@@ -153,6 +155,16 @@ export function SalesProvider({ children }: { children: ReactNode }) {
     return { ok: true, row };
   }, []);
 
+  const checkDispatch = useCallback((input: DispatchInput, id?: string): DispatchErrors | null => {
+    const validation = validateDispatch(input, "confirm", {
+      existing: dispatchesRef.current,
+      selfId: id,
+      today: todayInLaPaz(),
+      customerIds: customersRef.current.map((row) => row.id),
+    });
+    return validation.ok ? null : validation.errors;
+  }, []);
+
   const saveDispatch = useCallback((input: DispatchInput, id?: string) => persist(input, id, "draft"), [persist]);
   const confirmDispatch = useCallback((input: DispatchInput, id?: string) => persist(input, id, "confirm"), [persist]);
 
@@ -210,8 +222,8 @@ export function SalesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, collections, registerCollection, annulCollection }),
-    [customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, collections, registerCollection, annulCollection],
+    () => ({ customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, checkDispatch, collections, registerCollection, annulCollection }),
+    [customers, saveCustomer, removeCustomer, customerUsage, dispatches, receivables, saveDispatch, confirmDispatch, removeDispatch, checkDispatch, collections, registerCollection, annulCollection],
   );
   return <SalesContext.Provider value={value}>{children}</SalesContext.Provider>;
 }

@@ -95,8 +95,8 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
   const [adjustErrors, setAdjustErrors] = useState<AdjustmentErrors>({});
   const [editing, setEditing] = useState<Row | null>(null);
   // Vista previa con los ajustes escritos: importe y saldo recalculados.
-  const ordered: Row[] = sorted.map((row) => {
-    const draft = done ? null : (drafts[row.ticket.id] ?? null);
+  const orderedWith = (pending: Record<string, AdjustmentInput>): Row[] => sorted.map((row) => {
+    const draft = done ? null : (pending[row.ticket.id] ?? null);
     const amount = previewAdjustedAmount(row.payable, draft);
     if (amount === null || !draft) return row;
     return {
@@ -105,6 +105,7 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
       obligation: { ...row.obligation, amountCents: amount, balanceCents: amount - row.obligation.paidCents },
     };
   });
+  const ordered = orderedWith(drafts);
 
   const entries = ordered.map((row) => ({ ticket: row.payable, obligation: row.obligation }));
   // Ya registrado, los saldos vivos incluyen el pago: se muestra el saldo previo y lo aplicado de verdad.
@@ -309,12 +310,12 @@ function BatchForm({ rows, done, onDone }: { rows: Row[]; done: Payment | null; 
           errors={adjustErrors[editing.ticket.id]}
           onClose={() => setEditing(null)}
           onSave={(draft) => {
-            setDrafts((current) => {
-              const next = { ...current };
-              if (draft) next[editing.ticket.id] = draft;
-              else delete next[editing.ticket.id];
-              return next;
-            });
+            const next = { ...drafts };
+            if (draft) next[editing.ticket.id] = draft;
+            else delete next[editing.ticket.id];
+            // La glosa sigue al ajuste mientras nadie la haya editado a mano.
+            if (input.gloss === propose(ordered, input.kind)) patch({ gloss: propose(orderedWith(next), input.kind) });
+            setDrafts(next);
             setAdjustErrors((current) => {
               const next = { ...current };
               delete next[editing.ticket.id];

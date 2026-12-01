@@ -37,7 +37,7 @@ export function HomeSummary() {
       href: `/proveedores/${alert.supplierId}`,
       icon: <AlertTriangle aria-hidden />,
       tone: alert.status === "exceeded" ? ("danger" as const) : ("warning" as const),
-      text: `${alert.supplierName}: ${alert.status === "exceeded" ? "superó" : "está cerca de"} el límite del RAU (${formatTonnes(alert.usedGrams)}${alert.limitGrams !== null ? ` de ${formatTonnes(alert.limitGrams)}` : ""})`,
+      text: `${alert.supplierName}: ${alert.status === "exceeded" ? "superó el" : "está cerca del"} límite del RAU (${formatTonnes(alert.usedGrams)}${alert.limitGrams !== null ? ` de ${formatTonnes(alert.limitGrams)}` : ""})`,
     })),
     ...(inReview > 0 ? [{ key: "review", href: "/boletas?estado=in_review", icon: <FileClock aria-hidden />, text: `${inReview} boleta${inReview === 1 ? "" : "s"} esperando aprobación` }] : []),
     ...(drafts > 0 ? [{ key: "drafts", href: "/despachos", icon: <Truck aria-hidden />, text: `${drafts} despacho${drafts === 1 ? "" : "s"} en borrador sin confirmar` }] : []),

@@ -37,6 +37,8 @@ import styles from "./suppliers.module.css";
 /* `children` permite que la ruta agregue secciones de otros módulos (por ejemplo, la cuenta del proveedor) en la ficha. */
 export function SupplierFormPage({ supplierId, children }: { supplierId?: string; children?: ReactNode }) {
   const { suppliers, loading } = useSuppliers();
+  // La ficha se vuelve a montar al guardar (cambia updatedAt): el aviso «Cambios guardados» se recuerda aquí.
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const record = supplierId ? suppliers.find((row) => row.id === supplierId) : undefined;
   const crumbs = [{ label: "Recepción" }, { label: "Proveedores", href: SUPPLIERS_ROUTE }];
 
@@ -70,7 +72,7 @@ export function SupplierFormPage({ supplierId, children }: { supplierId?: string
         breadcrumbs={[...crumbs, { label: record ? record.name : "Nuevo" }]}
         title={record ? record.name : "Nuevo proveedor"}
       />
-      <SupplierForm key={record?.updatedAt ?? "new"} record={record} />
+      <SupplierForm key={record?.updatedAt ?? "new"} record={record} justSaved={savedAt !== null && savedAt === record?.updatedAt} onSaved={setSavedAt} />
       {record && children}
     </>
   );
@@ -85,7 +87,7 @@ function newRau(): Rau {
   return { id: `rau-${crypto.randomUUID().slice(0, 8)}`, number: "", property: "", hectares: "", document: null };
 }
 
-function SupplierForm({ record }: { record?: Supplier }) {
+function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplier; justSaved?: boolean; onSaved?: (updatedAt: string) => void }) {
   const router = useRouter();
   const { save, remove, usage } = useSuppliers();
   const [initial] = useState<SupplierInput>(() => (record ? valuesOf(record) : EMPTY_SUPPLIER));
@@ -93,7 +95,7 @@ function SupplierForm({ record }: { record?: Supplier }) {
   useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial));
   const [errors, setErrors] = useState<SupplierErrors>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(justSaved);
   const [removing, setRemoving] = useState(false);
 
   const set = <K extends keyof SupplierInput>(key: K, value: SupplierInput[K]) => {
@@ -121,7 +123,10 @@ function SupplierForm({ record }: { record?: Supplier }) {
       return;
     }
     setErrors({});
-    if (record) setSaved(true);
+    if (record) {
+      setSaved(true);
+      onSaved?.(result.row.updatedAt);
+    }
     else router.push(SUPPLIERS_ROUTE);
   };
 
