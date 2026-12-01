@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { RemoveDialog } from "@/modules/catalogs";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import { Alert, Badge, Button, Card, CardFooter, CardHeader, EmptyState, Field, FormGrid, FormSection, Input, PageHeader, Switch, buttonClass, formLayout } from "@/shared/ui";
 import { EMPTY_CUSTOMER, type Customer, type CustomerErrors, type CustomerInput } from "../domain/customer";
 import { CUSTOMERS_ROUTE } from "./customers-list";
@@ -54,7 +55,9 @@ function valuesOf(record: Customer): CustomerInput {
 function CustomerForm({ record }: { record?: Customer }) {
   const router = useRouter();
   const { saveCustomer, removeCustomer, customerUsage } = useSales();
-  const [values, setValues] = useState<CustomerInput>(() => (record ? valuesOf(record) : EMPTY_CUSTOMER));
+  const [initial] = useState<CustomerInput>(() => (record ? valuesOf(record) : EMPTY_CUSTOMER));
+  const [values, setValues] = useState<CustomerInput>(initial);
+  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial));
   const [errors, setErrors] = useState<CustomerErrors>({});
   const [saved, setSaved] = useState(false);
   const [removing, setRemoving] = useState(false);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CURRENCIES, currencySymbol, formatMoney, parseScaled, type Currency } from "@/shared/money";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import {
   Alert,
   AttachmentLink,
@@ -56,7 +57,7 @@ export function CollectionForm({ customerId }: { customerId?: string }) {
   const { customers, receivables, dispatches, registerCollection } = useSales();
   const pendingIn = (id: string, currency: Currency) => fifoQueue(receivables, id, currency).reduce((sum, row) => sum + row.balanceCents, 0n);
   const initialCustomer = customers.some((row) => row.id === customerId) ? customerId! : "";
-  const [input, setInput] = useState<CollectionInput>(() => ({
+  const [initial] = useState<CollectionInput>(() => ({
     customerId: initialCustomer,
     receivedOn: todayInLaPaz(),
     amount: "",
@@ -67,6 +68,8 @@ export function CollectionForm({ customerId }: { customerId?: string }) {
     receipt: null,
     notes: "",
   }));
+  const [input, setInput] = useState<CollectionInput>(initial);
+  useUnsavedChanges(JSON.stringify(input) !== JSON.stringify(initial));
   const [errors, setErrors] = useState<CollectionErrors>({});
 
   const queue = input.customerId ? fifoQueue(receivables, input.customerId, input.currency) : [];

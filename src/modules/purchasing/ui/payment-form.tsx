@@ -8,6 +8,7 @@ import { useCatalogs } from "@/modules/catalogs";
 import type { Ticket } from "@/modules/intake";
 import { todayInLaPaz } from "@/shared/dates";
 import { CURRENCIES, currencySymbol, formatMoney, type Currency } from "@/shared/money";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import { AttachmentSlot, Button, Field, FormGrid, Input, Select, Textarea, cx, formLayout } from "@/shared/ui";
 import { proposeGloss } from "../domain/payments";
 import { PAYMENT_METHODS, type PayableTicket, type PaymentField, type PaymentInput, type PaymentKind, type PaymentMethod } from "../domain/types";
@@ -32,7 +33,7 @@ export function useProposedGloss() {
 }
 
 export function usePaymentForm(currency: Currency, gloss: string, kind: PaymentKind = "payment") {
-  const [input, setInput] = useState<PaymentInput>(() => ({
+  const [initial] = useState<PaymentInput>(() => ({
     kind,
     paidOn: todayInLaPaz(),
     amount: "",
@@ -46,6 +47,9 @@ export function usePaymentForm(currency: Currency, gloss: string, kind: PaymentK
     notes: "",
     receipt: null,
   }));
+  const [input, setInput] = useState<PaymentInput>(initial);
+  // Un pago a medio cargar se pierde al salir de la página.
+  useUnsavedChanges(input.amount !== "" || input.receipt !== null || input.method !== "");
   const [errors, setErrors] = useState<PaymentErrors>({});
 
   const patch = useCallback((values: Partial<PaymentInput>) => {

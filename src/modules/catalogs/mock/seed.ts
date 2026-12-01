@@ -24,5 +24,6 @@ export const seedIssuers: Issuer[] = [
 
 export const seedCampaigns: Campaign[] = [
   { id: "v26", name: "Verano 2025/26", productId: "soy", startDate: "2026-03-01", endDate: "2026-06-30", status: "open", createdAt: at, updatedAt: at },
-  { id: "i26", name: "Invierno 2026", productId: "soy", startDate: "2026-09-01", endDate: "2026-11-30", status: "open", createdAt: at, updatedAt: at },
+  // Extendida hasta fin de diciembre para la etapa de prueba: las boletas cargadas en diciembre caen en una campaña abierta.
+  { id: "i26", name: "Invierno 2026", productId: "soy", startDate: "2026-09-01", endDate: "2026-12-31", status: "open", createdAt: at, updatedAt: at },
 ];

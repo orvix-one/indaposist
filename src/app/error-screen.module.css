@@ -1,0 +1,12 @@
+.page {
+  max-width: 640px;
+  margin: var(--space-10) auto;
+  padding: 0 var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCatalogs } from "@/modules/catalogs";
+import { useUnsavedChanges } from "@/shared/use-unsaved-changes";
 import { CURRENCIES, currencySymbol, formatMoney, parseScaled, type Currency } from "@/shared/money";
 import {
   Alert,
@@ -93,9 +94,11 @@ function DispatchForm({ record, customerId }: { record?: Dispatch; customerId?: 
   const router = useRouter();
   const { customers, saveDispatch, confirmDispatch, removeDispatch } = useSales();
   const { products } = useCatalogs();
-  const [values, setValues] = useState<DispatchInput>(() =>
+  const [baseline, setBaseline] = useState<DispatchInput>(() =>
     record ? valuesOf(record) : { ...emptyDispatch(newLineId()), customerId: customers.some((row) => row.id === customerId && row.active) ? customerId! : "", dispatchedOn: todayInLaPaz() },
   );
+  const [values, setValues] = useState<DispatchInput>(baseline);
+  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(baseline));
   const [errors, setErrors] = useState<DispatchErrors>({});
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -130,6 +133,7 @@ function DispatchForm({ record, customerId }: { record?: Dispatch; customerId?: 
     const result = saveDispatch(values, record?.id);
     if (!result.ok) return setErrors(result.errors);
     setErrors({});
+    setBaseline(values);
     if (record) setSaved(true);
     else router.replace(`${DISPATCHES_ROUTE}/${result.row.id}`);
   };
