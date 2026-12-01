@@ -783,18 +783,7 @@ function AmountCard({
               path="quantity"
               numeric
               trailing={fields.quantityUnit}
-              hint={
-                load.reading || (fromLiquid && fromLiquid !== fields.quantity) ? (
-                  <span className={styles.supplierHint}>
-                    {load.reading && <span>Se lee como {load.reading}</span>}
-                    {fromLiquid && fromLiquid !== fields.quantity && (
-                      <Button size="sm" variant="ghost" leadingIcon={<ArrowDownToLine aria-hidden />} onClick={() => setValue("quantity", fromLiquid)}>
-                        Usar peso líquido ({fromLiquid} {fields.quantityUnit})
-                      </Button>
-                    )}
-                  </span>
-                ) : undefined
-              }
+              hint={load.reading ? `Se lee como ${load.reading}` : undefined}
             />
             <Field label={fieldLabel("quantityUnit")} htmlFor={fieldId("quantityUnit")}>
               <Select
@@ -810,6 +799,14 @@ function AmountCard({
               </Select>
             </Field>
           </div>
+          {/* Fuera de la ayuda del campo: la ayuda se oculta cuando el campo marca error, justo cuando hace falta. */}
+          {fromLiquid && fromLiquid !== fields.quantity && (
+            <div className={formLayout.spanFull}>
+              <Button size="sm" variant="ghost" leadingIcon={<ArrowDownToLine aria-hidden />} onClick={() => setValue("quantity", fromLiquid)}>
+                Usar peso líquido ({fromLiquid} {fields.quantityUnit})
+              </Button>
+            </div>
+          )}
           <div className={styles.priceRow}>
             <ReviewField path="price" numeric leading={currencySymbol[fields.currency]} hint={`Por ${UNIT_LABELS[fields.quantityUnit].per}.`} />
             <Field label={fieldLabel("currency")} htmlFor={fieldId("currency")}>

@@ -92,7 +92,7 @@ function valuesOf(record: Dispatch): DispatchInput {
 
 function DispatchForm({ record, customerId }: { record?: Dispatch; customerId?: string }) {
   const router = useRouter();
-  const { customers, saveDispatch, confirmDispatch, removeDispatch } = useSales();
+  const { customers, saveDispatch, confirmDispatch, removeDispatch, checkDispatch } = useSales();
   const { products } = useCatalogs();
   const [baseline, setBaseline] = useState<DispatchInput>(() =>
     record ? valuesOf(record) : { ...emptyDispatch(newLineId()), customerId: customers.some((row) => row.id === customerId && row.active) ? customerId! : "", dispatchedOn: todayInLaPaz() },
@@ -313,7 +313,16 @@ function DispatchForm({ record, customerId }: { record?: Dispatch; customerId?: 
               {record ? "Volver" : "Cancelar"}
             </Link>
             <Button onClick={saveDraft}>Guardar borrador</Button>
-            <Button variant="primary" leadingIcon={<CircleCheck aria-hidden />} onClick={() => setConfirming(true)}>
+            <Button
+              variant="primary"
+              leadingIcon={<CircleCheck aria-hidden />}
+              onClick={() => {
+                // Se revisa antes de abrir el diálogo: el diálogo solo resume un despacho que se puede confirmar.
+                const issues = checkDispatch(values, record?.id);
+                if (issues) setErrors(issues);
+                else setConfirming(true);
+              }}
+            >
               Confirmar despacho
             </Button>
           </CardFooter>

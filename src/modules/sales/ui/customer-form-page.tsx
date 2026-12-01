@@ -15,6 +15,8 @@ import styles from "./sales.module.css";
 /* `children` recibe las secciones de la ficha que dependen de otros registros, como los despachos y el saldo. */
 export function CustomerFormPage({ customerId, children }: { customerId?: string; children?: ReactNode }) {
   const { customers } = useSales();
+  // La ficha se vuelve a montar al guardar (cambia updatedAt): el aviso «Cambios guardados» se recuerda aquí.
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const record = customerId ? customers.find((row) => row.id === customerId) : undefined;
   const crumbs = [{ label: "Ventas" }, { label: "Clientes", href: CUSTOMERS_ROUTE }];
 
@@ -41,7 +43,7 @@ export function CustomerFormPage({ customerId, children }: { customerId?: string
   return (
     <>
       <PageHeader breadcrumbs={[...crumbs, { label: record ? record.name : "Nuevo" }]} title={record ? record.name : "Nuevo cliente"} />
-      <CustomerForm key={record?.updatedAt ?? "new"} record={record} />
+      <CustomerForm key={record?.updatedAt ?? "new"} record={record} justSaved={savedAt !== null && savedAt === record?.updatedAt} onSaved={setSavedAt} />
       {record && children}
     </>
   );
@@ -52,14 +54,14 @@ function valuesOf(record: Customer): CustomerInput {
   return { name, taxId, city, phone, contact, active };
 }
 
-function CustomerForm({ record }: { record?: Customer }) {
+function CustomerForm({ record, justSaved = false, onSaved }: { record?: Customer; justSaved?: boolean; onSaved?: (updatedAt: string) => void }) {
   const router = useRouter();
   const { saveCustomer, removeCustomer, customerUsage } = useSales();
   const [initial] = useState<CustomerInput>(() => (record ? valuesOf(record) : EMPTY_CUSTOMER));
   const [values, setValues] = useState<CustomerInput>(initial);
   useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial));
   const [errors, setErrors] = useState<CustomerErrors>({});
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(justSaved);
   const [removing, setRemoving] = useState(false);
 
   const set = <K extends keyof CustomerInput>(key: K, value: CustomerInput[K]) => {
@@ -75,7 +77,10 @@ function CustomerForm({ record }: { record?: Customer }) {
       return;
     }
     setErrors({});
-    if (record) setSaved(true);
+    if (record) {
+      setSaved(true);
+      onSaved?.(result.row.updatedAt);
+    }
     else router.push(`${CUSTOMERS_ROUTE}/${result.row.id}`);
   };
 

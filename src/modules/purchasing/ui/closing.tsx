@@ -131,10 +131,12 @@ export function ClosingDialog({
           <Textarea id="closing-notes" value={input.notes} onChange={(event) => patch({ notes: event.target.value })} />
         </Field>
       </FormGrid>
-      <p className={styles.adjustmentFacts} aria-live="polite">
+      <p className={preview !== null && preview < paidCents ? styles.previewWarning : styles.adjustmentFacts} aria-live="polite">
         {preview === null
           ? "Escribe el precio final para ver el nuevo importe."
-          : `Nuevo importe ${formatMoney(preview, ticket.currency)}; saldo ${formatMoney(preview - paidCents, ticket.currency)}.`}
+          : preview < paidCents
+            ? `Con este precio el importe (${formatMoney(preview, ticket.currency)}) queda por debajo de lo pagado (${formatMoney(paidCents, ticket.currency)}): no se puede cerrar así.`
+            : `Nuevo importe ${formatMoney(preview, ticket.currency)}; saldo ${formatMoney(preview - paidCents, ticket.currency)}.`}
       </p>
     </Dialog>
   );
