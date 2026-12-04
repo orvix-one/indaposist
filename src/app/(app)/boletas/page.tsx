@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { TicketsList, type TicketStatus } from "@/modules/intake";
+import type { TicketStatus } from "@/modules/intake";
+import { TicketsWithPayments } from "./tickets-with-payments";
 
 export const metadata: Metadata = { title: "Boletas · INDAPO" };
 
@@ -8,5 +9,5 @@ const STATUSES: TicketStatus[] = ["draft", "in_review", "approved", "observed", 
 export default async function TicketsPage({ searchParams }: PageProps<"/boletas">) {
   const { estado } = await searchParams;
   const status = STATUSES.find((value) => value === estado);
-  return <TicketsList key={status ?? "all"} status={status} />;
+  return <TicketsWithPayments key={status ?? "all"} status={status} />;
 }
