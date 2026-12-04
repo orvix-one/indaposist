@@ -51,7 +51,7 @@ export function PaymentsPage() {
   const { rows, payments } = usePayments();
   const { suppliers } = useSuppliers();
   const { issuers, units } = useCatalogs();
-  const [state, setState] = useState<StateFilter>("open");
+  const [state, setState] = useState<StateFilter>("all");
   const [supplierId, setSupplierId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [query, setQuery] = useState("");
@@ -152,9 +152,9 @@ export function PaymentsPage() {
               value={state}
               onValueChange={(value) => reset(setState)(value as StateFilter)}
               options={[
+                { value: "all", label: "Todas" },
                 { value: "open", label: "Abiertas" },
                 { value: "closed", label: "Cerradas" },
-                { value: "all", label: "Todas" },
               ]}
             />
           </ToolbarGroup>

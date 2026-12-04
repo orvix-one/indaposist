@@ -3,7 +3,7 @@
 import { Inbox, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { businessUnitIdFor, campaignLabel, useCatalogs } from "@/modules/catalogs";
 import {
   Badge,
@@ -49,7 +49,11 @@ const STATUS_TABS: Array<{ status?: TicketStatus; label: string }> = [
   { status: "rejected", label: "Rechazadas" },
 ];
 
-export function TicketsList({ status }: { status?: TicketStatus }) {
+/**
+ * `paymentStatus` pinta el estado de pago de una boleta aprobada. Lo aporta compras desde la página,
+ * porque recepción no depende de compras.
+ */
+export function TicketsList({ status, paymentStatus }: { status?: TicketStatus; paymentStatus?: (ticketId: string) => ReactNode }) {
   const router = useRouter();
   const { tickets } = useIntake();
   const { sites, campaigns, products, issuers, units } = useCatalogs();
@@ -219,6 +223,7 @@ export function TicketsList({ status }: { status?: TicketStatus }) {
                 <Th numeric>Líquido (kg)</Th>
                 <Th>Documento</Th>
                 <Th>Estado</Th>
+                {paymentStatus && <Th>Pago</Th>}
               </tr>
             </THead>
             <TBody>
@@ -274,6 +279,7 @@ export function TicketsList({ status }: { status?: TicketStatus }) {
                         {ticket.status === "draft" && ticket.ocr === "manual" && <Badge>Manual</Badge>}
                       </span>
                     </Td>
+                    {paymentStatus && <Td>{paymentStatus(ticket.id) ?? <span className={styles.muted}>—</span>}</Td>}
                   </Tr>
                 );
               })}
