@@ -686,3 +686,9 @@
 .nestedCell {
   padding-left: var(--space-6);
 }
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}

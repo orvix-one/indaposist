@@ -26,10 +26,11 @@ import {
   buttonClass,
   formLayout,
 } from "@/shared/ui";
-import { RAU_COUNTED_STATUSES, formatHectares, formatTonnes, rauLimitGrams, supplierRauUsage, ticketRauId, type RauUsage } from "../domain/rau";
-import { EMPTY_SUPPLIER, rauErrorKey, type Rau, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
+import { RAU_COUNTED_STATUSES, formatRauHectares, formatTonnes, supplierRauUsage, ticketRauId, type RauUsage } from "../domain/rau";
+import { EMPTY_SUPPLIER, clearRauErrors, newRau, rauOwnerName, type Rau, type RauErrors, type RauField, type Supplier, type SupplierErrors, type SupplierInput } from "../domain/supplier";
 import { useTickets } from "./intake-store";
-import { RAU_RULE, RauMeter, RauStatusBadge, usageSummary } from "./rau";
+import { RAU_RULE, RauDataBadge, RauMeter, RauStatusBadge, usageSummary } from "./rau";
+import { RauEditor } from "./rau-editor";
 import { SUPPLIERS_ROUTE } from "./suppliers-list";
 import { useSuppliers } from "./suppliers-store";
 import styles from "./suppliers.module.css";
@@ -79,17 +80,21 @@ export function SupplierFormPage({ supplierId, children }: { supplierId?: string
 }
 
 function valuesOf(record: Supplier): SupplierInput {
-  const { name, taxId, phone, origin, raus, idDocument, powerOfAttorney, active } = record;
-  return { name, taxId, phone, origin, raus, idDocument, powerOfAttorney, active };
+  const { name, taxId, phone, origin, raus, idDocument, legacyPowerOfAttorney, active } = record;
+  return { name, taxId, phone, origin, raus, idDocument, ...(legacyPowerOfAttorney ? { legacyPowerOfAttorney } : {}), active };
 }
 
-function newRau(): Rau {
-  return { id: `rau-${crypto.randomUUID().slice(0, 8)}`, number: "", property: "", hectares: "", document: null };
+/** Errores de un RAU, sin el prefijo `raus.<id>.` con que los devuelve la validación del proveedor. */
+function rauErrorsOf(errors: SupplierErrors, rauId: string): RauErrors {
+  const prefix = `raus.${rauId}.`;
+  const result: RauErrors = {};
+  for (const [key, message] of Object.entries(errors)) if (key.startsWith(prefix)) result[key.slice(prefix.length) as RauField] = message;
+  return result;
 }
 
 function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplier; justSaved?: boolean; onSaved?: (updatedAt: string) => void }) {
   const router = useRouter();
-  const { save, remove, usage } = useSuppliers();
+  const { save, setActive, remove, usage } = useSuppliers();
   const [initial] = useState<SupplierInput>(() => (record ? valuesOf(record) : EMPTY_SUPPLIER));
   const [values, setValues] = useState<SupplierInput>(initial);
   useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial));
@@ -104,10 +109,12 @@ function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplie
   };
 
   const setRau = (id: string, patch: Partial<Rau>) => {
+    const previous = values.raus.find((rau) => rau.id === id)?.properties ?? [];
     setValues((current) => ({ ...current, raus: current.raus.map((rau) => (rau.id === id ? { ...rau, ...patch } : rau)) }));
     setErrors((current) => {
-      const next = { ...current };
-      for (const key of Object.keys(patch)) delete next[rauErrorKey(id, key as "number" | "hectares")];
+      const next: SupplierErrors = {};
+      for (const [key, message] of Object.entries(current)) if (!key.startsWith(`raus.${id}.`)) next[key as keyof SupplierErrors] = message;
+      for (const [field, message] of Object.entries(clearRauErrors(rauErrorsOf(current, id), patch, previous))) next[`raus.${id}.${field as RauField}`] = message;
       return next;
     });
     setSaved(false);
@@ -190,17 +197,19 @@ function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplie
               </Field>
             </FormGrid>
           </FormSection>
-          <FormSection title="Documentos" description="Copias digitales del CI y, si un apoderado actúa en nombre del proveedor, de su poder.">
+          <FormSection title="Documentos" description="Copia digital del CI del proveedor o de su representante legal. El poder de cada dueño se carga en su RAU.">
             <div className={styles.documentGrid}>
               <Field label="CI" htmlFor="supplier-id-document" optional>
                 <AttachmentSlot id="supplier-id-document" title="Adjuntar CI" attachment={values.idDocument} onChange={(document) => set("idDocument", document)} />
               </Field>
-              <Field label="Poder" htmlFor="supplier-power" optional>
-                <AttachmentSlot id="supplier-power" title="Adjuntar poder" attachment={values.powerOfAttorney} onChange={(document) => set("powerOfAttorney", document)} />
-              </Field>
+              {values.legacyPowerOfAttorney && (
+                <Field label="Poder anterior" htmlFor="supplier-legacy-power" optional hint="Se cargó al proveedor antes de registrar el poder por RAU. Adjúntalo al RAU que corresponda y quítalo de aquí.">
+                  <AttachmentSlot id="supplier-legacy-power" title="Poder anterior" attachment={values.legacyPowerOfAttorney} onChange={(document) => set("legacyPowerOfAttorney", document)} />
+                </Field>
+              )}
             </div>
           </FormSection>
-          <RauSection supplierId={record?.id} raus={values.raus} errors={errors} onChange={setRau} onAdd={() => set("raus", [...values.raus, newRau()])} onRemove={(id) => set("raus", values.raus.filter((rau) => rau.id !== id))} />
+          <RauSection supplierId={record?.id} supplier={values} raus={values.raus} errors={errors} onChange={setRau} onAdd={() => set("raus", [...values.raus, newRau()])} onRemove={(id) => set("raus", values.raus.filter((rau) => rau.id !== id))} />
           {record && (
             <FormSection title="Estado">
               <Switch
@@ -241,7 +250,7 @@ function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplie
             router.push(SUPPLIERS_ROUTE);
             await remove(record.id);
           }}
-          onRetire={() => save({ ...valuesOf(record), active: false }, record.id)}
+          onRetire={() => setActive(record.id, false)}
         />
       )}
     </form>
@@ -251,6 +260,7 @@ function SupplierForm({ record, justSaved = false, onSaved }: { record?: Supplie
 /** RAU del proveedor con su límite y lo comprado en la campaña elegida. */
 function RauSection({
   supplierId,
+  supplier,
   raus,
   errors,
   onChange,
@@ -258,6 +268,7 @@ function RauSection({
   onRemove,
 }: {
   supplierId?: string;
+  supplier: Pick<SupplierInput, "name" | "taxId" | "idDocument">;
   raus: Rau[];
   errors: SupplierErrors;
   onChange: (id: string, patch: Partial<Rau>) => void;
@@ -276,7 +287,7 @@ function RauSection({
   const exceeded = usage?.raus.filter((row) => row.status === "exceeded") ?? [];
 
   return (
-    <FormSection title="RAU" description={`Uno por cada propiedad certificada. Límite de compra: ${RAU_RULE} (provisional).`}>
+    <FormSection title="RAU" description={`Uno por cada dueño con el que trabaja el proveedor, con sus propiedades. Límite de compra: ${RAU_RULE} (provisional).`}>
       <div className={styles.rauList}>
         {usage && raus.length > 0 && (
           <div className={styles.rauToolbar}>
@@ -301,21 +312,23 @@ function RauSection({
         )}
         {usage && usage.unassigned.ticketCount > 0 && (
           <Alert tone="warning" title={`${usage.unassigned.ticketCount} boleta${usage.unassigned.ticketCount === 1 ? "" : "s"} sin RAU asignado`}>
-            Suman {formatTonnes(usage.unassigned.usedGrams)} y solo cuentan en el total. Indica en cada boleta a qué RAU corresponde.
+            Suman {formatTonnes(usage.unassigned.usedGrams)} y no cuentan para el límite de ningún RAU. Indica en cada boleta a qué RAU corresponde.
           </Alert>
         )}
         {raus.length === 0 && <p className={styles.missing}>Sin RAU registrado. Sin RAU no hay límite que controlar.</p>}
         {raus.map((rau, index) => {
-          const limit = rauLimitGrams(rau.hectares);
           const rowUsage = usageOf(rau.id);
           const locked = Boolean(supplierId) && inUse(rau.id);
+          const owner = rauOwnerName(rau, supplier);
           return (
             <div key={rau.id} className={styles.rauItem} data-status={rowUsage?.status}>
               <div className={styles.rauItemHeader}>
                 <span className={styles.rauTitle}>
                   {rau.number.trim() || `RAU ${index + 1}`}
-                  {rau.property.trim() && <span className={styles.missing}>{rau.property}</span>}
+                  {owner && <span className={styles.missing}>{owner}</span>}
+                  <span className={styles.missing}>{formatRauHectares(rau)}</span>
                   {rowUsage && <RauStatusBadge status={rowUsage.status} />}
+                  <RauDataBadge rau={rau} />
                 </span>
                 <Button
                   size="sm"
@@ -328,38 +341,7 @@ function RauSection({
                   Quitar
                 </Button>
               </div>
-              <FormGrid>
-                <Field label="Número de RAU" htmlFor={`rau-${rau.id}-number`} error={errors[rauErrorKey(rau.id, "number")]}>
-                  <Input
-                    id={`rau-${rau.id}-number`}
-                    value={rau.number}
-                    invalid={Boolean(errors[rauErrorKey(rau.id, "number")])}
-                    onChange={(event) => onChange(rau.id, { number: event.target.value })}
-                  />
-                </Field>
-                <Field label="Propiedad" htmlFor={`rau-${rau.id}-property`} optional>
-                  <Input id={`rau-${rau.id}-property`} value={rau.property} onChange={(event) => onChange(rau.id, { property: event.target.value })} />
-                </Field>
-                <Field
-                  label="Hectáreas"
-                  htmlFor={`rau-${rau.id}-hectares`}
-                  error={errors[rauErrorKey(rau.id, "hectares")]}
-                  hint={limit === null ? "Hectáreas certificadas en el RAU." : `${formatHectares(rau.hectares)} permiten comprar ${formatTonnes(limit)} por campaña.`}
-                >
-                  <Input
-                    id={`rau-${rau.id}-hectares`}
-                    numeric
-                    inputMode="decimal"
-                    trailing="ha"
-                    value={rau.hectares}
-                    invalid={Boolean(errors[rauErrorKey(rau.id, "hectares")])}
-                    onChange={(event) => onChange(rau.id, { hectares: event.target.value })}
-                  />
-                </Field>
-                <Field label="RAU en digital" htmlFor={`rau-${rau.id}-document`} optional>
-                  <AttachmentSlot id={`rau-${rau.id}-document`} title="Adjuntar RAU" attachment={rau.document} onChange={(document) => onChange(rau.id, { document })} />
-                </Field>
-              </FormGrid>
+              <RauEditor rau={rau} supplier={supplier} errors={rauErrorsOf(errors, rau.id)} onChange={(patch) => onChange(rau.id, patch)} />
               {rowUsage && rowUsage.limitGrams !== null && (
                 <div className={styles.rauUsage}>
                   <RauMeter usage={rowUsage} />

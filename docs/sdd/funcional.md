@@ -31,16 +31,18 @@ San Julián y Cuatro Cañadas comparten formato según la llamada. Proléa/Cargi
 
 ### Proveedores, RAU y límite de compra
 
-Reglas pedidas por Administración el 30 de noviembre de 2026. El rendimiento, el período del límite y si su exceso bloquea quedan a validar (D03).
+Reglas pedidas por Administración el 30 de noviembre de 2026. Dueño, poder y propiedades por RAU, definidos por Orvix el 8 de diciembre de 2026, a validar con Administración. El rendimiento, el período del límite y si su exceso bloquea quedan a validar (D03).
 
-- Un proveedor registra nombre o razón social, NIT o CI, procedencia y teléfono, y en digital su CI y, si un apoderado actúa en su nombre, el poder. Los documentos se adjuntan como PDF o imagen.
-- Un proveedor puede tener varios RAU, uno por cada propiedad que certifica. Cada RAU registra su número, la propiedad, las hectáreas certificadas y el RAU en digital. Un número de RAU no puede repetirse entre proveedores.
-- Cada RAU tiene un límite de compra: hectáreas × 2,5 = toneladas que se le pueden comprar. El límite se controla por campaña.
+- El proveedor es quien figura en la boleta, entrega el grano y cobra. A menudo es un intermediario que entrega por varios productores con el poder que le otorgan; otras veces es el mismo dueño del campo. Pagos, saldos e historial siguen a su nombre.
+- Un proveedor registra nombre o razón social, NIT o CI, procedencia, teléfono y su CI en digital. Los documentos se adjuntan como PDF o imagen.
+- Un proveedor puede tener varios RAU, uno por cada dueño con el que trabaja. Cada RAU pertenece a un solo proveedor y su número no puede repetirse entre proveedores.
+- Cada RAU registra su número, el dueño (nombre y CI), la CI del dueño, el RAU y el poder en digital, y una o varias propiedades con sus hectáreas certificadas. Si el dueño es el mismo proveedor, se marca así, se usan sus datos y no hace falta el poder. Si el dueño es otro y falta el poder, la ficha y el listado avisan sin bloquear.
+- Cada RAU tiene un límite de compra: suma de las hectáreas de sus propiedades × 2,5 = toneladas que se le pueden comprar. El límite se controla por campaña.
 - Consumen el límite las boletas del proveedor en revisión, observadas o aprobadas de esa campaña, por su carga a pagar. Borradores y rechazadas no cuentan.
-- La boleta indica a qué RAU se carga. Si el proveedor tiene un solo RAU, se usa ese. Si tiene varios y no se indica, la boleta cuenta solo contra la suma de los límites de sus RAU.
-- El sistema avisa, sin bloquear, cuando una boleta deja su RAU por encima del 90 % del límite o lo supera, mientras se revisa y después. La ficha del proveedor muestra por RAU lo comprado, el límite y lo que queda en la campaña elegida. El listado de proveedores marca a los que superaron o están cerca del límite en la campaña actual.
+- En la boleta se elige el proveedor y luego uno de sus RAU, buscando por número, dueño o propiedad. Desde ahí se puede crear el proveedor o agregarle un RAU. Si el proveedor tiene un solo RAU, se usa ese. Si tiene varios y no se indica, la boleta puede enviarse a revisión, muestra «Falta indicar el RAU» y no cuenta contra el límite de ningún RAU.
+- El sistema avisa, sin bloquear, cuando una boleta deja su RAU por encima del 90 % del límite o lo supera, mientras se revisa y después. La ficha del proveedor muestra por RAU lo comprado, el límite y lo que queda en la campaña elegida, y las boletas sin RAU asignado. El listado de proveedores marca a los que superaron o están cerca del límite en la campaña actual.
 
-**Aceptación**. Con un RAU de 10 ha, una boleta que lleva lo comprado en la campaña a 30 t muestra que supera el límite de 25 t por 5 t. Un RAU con boletas cargadas no puede quitarse del proveedor.
+**Aceptación**. Con un RAU de dos propiedades de 40 ha y 12 ha, el límite es 130 t; una boleta que lleva lo comprado en la campaña a 135 t muestra que lo supera por 5 t. Un RAU con boletas cargadas no puede quitarse del proveedor. Un RAU nuevo agregado desde la boleta queda guardado en el proveedor y elegido en la boleta.
 
 ## IND-03 Liquidaciones y pagos
 

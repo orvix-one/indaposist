@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatHectares, formatTonnes, rauLimitGrams, rauStatus, supplierRauUsage, ticketRauId, usedPercent, worstRauStatus } from "./rau.ts";
+import { formatHectares, formatRauHectares, formatTonnes, rauLimitGrams, rauStatus, supplierRauUsage, ticketRauId, ticketRauWarning, usedPercent, worstRauStatus } from "./rau.ts";
 import type { Rau } from "./supplier.ts";
 import type { TicketStatus } from "./types.ts";
 
-const rau = (id: string, hectares: string): Rau => ({ id, number: `RAU ${id}`, property: "", hectares, document: null });
+const rau = (id: string, ...hectares: string[]): Rau => ({
+  id,
+  number: `RAU ${id}`,
+  ownerIsSupplier: true,
+  ownerName: "",
+  ownerTaxId: "",
+  ownerIdDocument: null,
+  document: null,
+  powerOfAttorney: null,
+  properties: hectares.map((value, index) => ({ id: `${id}-p${index}`, name: "", hectares: value })),
+});
 const ticket = (id: string, quantity: string, extra: { status?: TicketStatus; supplierId?: string; campaignId?: string; rauId?: string; unit?: "t" | "kg" } = {}) => ({
   id,
   status: extra.status ?? "approved",
@@ -19,10 +29,28 @@ const ticket = (id: string, quantity: string, extra: { status?: TicketStatus; su
 
 describe("límite del RAU", () => {
   it("permite 2,5 t por hectárea certificada", () => {
-    assert.equal(rauLimitGrams("10"), 25_000_000n);
-    assert.equal(rauLimitGrams("12,75"), 31_875_000n);
-    assert.equal(rauLimitGrams("0"), null);
-    assert.equal(rauLimitGrams(""), null);
+    assert.equal(rauLimitGrams(rau("a", "10")), 25_000_000n);
+    assert.equal(rauLimitGrams(rau("a", "12,75")), 31_875_000n);
+    assert.equal(rauLimitGrams(rau("a", "0")), null);
+    assert.equal(rauLimitGrams(rau("a", "")), null);
+  });
+
+  it("suma las hectáreas de todas sus propiedades", () => {
+    assert.equal(rauLimitGrams(rau("a", "40", "12")), 130_000_000n);
+    assert.equal(formatRauHectares(rau("a", "40", "12")), "52 ha");
+  });
+
+  it("no tiene límite si alguna propiedad no es válida o no tiene propiedades", () => {
+    assert.equal(rauLimitGrams(rau("a", "40", "0")), null);
+    assert.equal(rauLimitGrams({ properties: [] }), null);
+    assert.equal(formatRauHectares({ properties: [] }), "—");
+  });
+
+  it("marca el exceso de un RAU de 40 + 12 ha con 135 t", () => {
+    const usage = supplierRauUsage({ id: "s1", raus: [rau("a", "40", "12")] }, [ticket("t1", "135", { rauId: "a" })], "i26");
+    const [row] = usage.raus;
+    assert.equal(row.status, "exceeded");
+    assert.equal(row.usedGrams - row.limitGrams!, 5_000_000n);
   });
 
   it("avisa desde el 90 % y marca lo que supera el límite", () => {
@@ -69,9 +97,38 @@ describe("supplierRauUsage", () => {
     );
     assert.deepEqual(usage.unassigned, { usedGrams: 3_000_000n, ticketCount: 1 });
     assert.equal(usage.total.limitGrams, 35_000_000n);
-    assert.equal(usage.total.usedGrams, 35_500_000n);
-    assert.equal(usage.total.status, "exceeded");
+    assert.equal(usage.total.usedGrams, 32_500_000n);
+    assert.equal(usage.total.ticketCount, 3);
+    assert.equal(usage.total.status, "near");
     assert.equal(worstRauStatus(usage), "exceeded");
+  });
+
+  it("el total no suma RAU sin límite calculable", () => {
+    const usage = supplierRauUsage({ id: "s1", raus: [rau("a", "0"), rau("b", "25")] }, [ticket("t1", "30", { rauId: "a" }), ticket("t2", "40", { rauId: "b" })], "i26");
+    assert.equal(usage.total.limitGrams, 62_500_000n);
+    assert.equal(usage.total.usedGrams, 40_000_000n);
+    assert.equal(usage.total.status, "ok");
+    assert.equal(worstRauStatus(usage), "ok");
+  });
+
+  it("sin ningún límite calculable el total muestra lo comprado", () => {
+    const usage = supplierRauUsage({ id: "s1", raus: [rau("a", "0")] }, [ticket("t1", "30", { rauId: "a" })], "i26");
+    assert.equal(usage.total.limitGrams, null);
+    assert.equal(usage.total.usedGrams, 30_000_000n);
+    assert.equal(usage.total.status, "unknown");
+  });
+
+  it("las boletas sin RAU no cuentan contra ningún límite", () => {
+    const usage = supplierRauUsage({ id: "s1", raus: [rau("a", "10"), rau("b", "10")] }, [ticket("t1", "30")], "i26");
+    assert.equal(usage.unassigned.usedGrams, 30_000_000n);
+    assert.equal(usage.total.usedGrams, 0n);
+    assert.equal(usage.total.status, "ok");
+    assert.ok(usage.raus.every((row) => row.status !== "exceeded"));
+  });
+
+  it("una boleta con el RAU de otro proveedor queda sin asignar", () => {
+    const usage = supplierRauUsage({ id: "s1", raus: [rau("a", "10"), rau("b", "10")] }, [ticket("t1", "5", { rauId: "otro" })], "i26");
+    assert.equal(usage.unassigned.usedGrams, 5_000_000n);
   });
 
   it("no cuenta borradores ni rechazadas", () => {
@@ -93,6 +150,15 @@ describe("supplierRauUsage", () => {
     assert.equal(usage.total.limitGrams, null);
     assert.equal(usage.total.status, "unknown");
     assert.equal(usage.unassigned.usedGrams, 20_000_000n);
+  });
+});
+
+describe("ticketRauWarning", () => {
+  it("avisa si falta el RAU de un proveedor con varios", () => {
+    assert.equal(ticketRauWarning({ rauId: "" }, { raus: [rau("a", "1"), rau("b", "1")] }), "Falta indicar el RAU.");
+    assert.equal(ticketRauWarning({ rauId: "b" }, { raus: [rau("a", "1"), rau("b", "1")] }), null);
+    assert.equal(ticketRauWarning({ rauId: "" }, { raus: [rau("a", "1")] }), null);
+    assert.equal(ticketRauWarning({ rauId: "" }, { raus: [] }), "El proveedor no tiene RAU registrado.");
   });
 });
 

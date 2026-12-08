@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { Badge, type Tone } from "@/shared/ui";
 import { RAU_TONNES_PER_HECTARE, formatTonnes, supplierRauUsage, usedPercent, worstRauStatus, type RauStatus, type RauUsage } from "../domain/rau";
-import { hasRau, type SupplierInput } from "../domain/supplier";
+import { hasRau, rauMissingOwner, rauMissingPower, type Rau, type SupplierInput } from "../domain/supplier";
 import { useTickets } from "./intake-store";
 import { useSuppliers } from "./suppliers-store";
 import styles from "./suppliers.module.css";
@@ -30,6 +30,17 @@ export function RauBadge({ supplier }: { supplier: Pick<SupplierInput, "raus"> }
   return (
     <Badge tone="success" dot>
       {supplier.raus.length === 1 ? "Con RAU" : `${supplier.raus.length} RAU`}
+    </Badge>
+  );
+}
+
+/** Aviso sin bloqueo de datos del dueño: primero si falta el dueño, si no, si falta el poder. */
+export function RauDataBadge({ rau }: { rau: Rau }) {
+  const label = rauMissingOwner(rau) ? "Falta el dueño" : rauMissingPower(rau) ? "Falta el poder" : null;
+  if (!label) return null;
+  return (
+    <Badge tone="warning" dot>
+      {label}
     </Badge>
   );
 }
