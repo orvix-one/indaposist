@@ -12,4 +12,4 @@ export { SuppliersProvider, useSuppliers } from "./ui/suppliers-store";
 export { SuppliersList } from "./ui/suppliers-list";
 export { SupplierFormPage } from "./ui/supplier-form-page";
 export { useRauAlerts, type RauAlert } from "./ui/rau";
-export { formatTonnes } from "./domain/rau";
+export { formatRauHectares, formatTonnes, rauHectaresCenti } from "./domain/rau";

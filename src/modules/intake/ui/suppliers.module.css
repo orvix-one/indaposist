@@ -58,6 +58,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rauEditor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rauOwner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.rauProperties {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rauPropertiesTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.rauError {
+  color: var(--color-danger-fg);
+  font-size: var(--text-sm);
+}
+
+.propertyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 10rem) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
 .rauToolbar {
   display: flex;
   flex-wrap: wrap;

@@ -4,7 +4,7 @@ import { ArrowLeft, Printer, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { businessUnitIdFor, campaignLabel, useCatalogs } from "@/modules/catalogs";
-import { QUALITY_KEYS, formatBusinessDate, formatKg, parseDecimal, qualityLabels, useSuppliers, useTickets } from "@/modules/intake";
+import { QUALITY_KEYS, formatBusinessDate, formatKg, formatRauHectares, rauHectaresCenti, parseDecimal, qualityLabels, useSuppliers, useTickets } from "@/modules/intake";
 import { isEstimated, obligationStatusMeta, paymentMethodLabels, usePayments } from "@/modules/purchasing";
 import { CURRENCIES, formatMoney, formatRate } from "@/shared/money";
 import { Button, Card, EmptyState, Field, Input, Select, buttonClass } from "@/shared/ui";
@@ -149,7 +149,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
           </div>
           <div>
             <dt>RAU</dt>
-            <dd>{supplier.raus.length > 0 ? supplier.raus.map((rau) => `${rau.number}${rau.hectares ? ` (${rau.hectares} ha)` : ""}`).join("; ") : "No registrado"}</dd>
+            <dd>{supplier.raus.length > 0 ? supplier.raus.map((rau) => (rauHectaresCenti(rau) === null ? rau.number : `${rau.number} (${formatRauHectares(rau)})`)).join("; ") : "No registrado"}</dd>
           </div>
           <div>
             <dt>Procedencia</dt>

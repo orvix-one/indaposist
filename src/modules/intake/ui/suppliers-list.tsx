@@ -27,10 +27,10 @@ import {
   buttonClass,
 } from "@/shared/ui";
 import { useCatalogs } from "@/modules/catalogs";
-import { formatTonnes, supplierRauUsage, worstRauStatus, type SupplierRauUsage } from "../domain/rau";
-import { hasRau, matchesSupplier, type Supplier } from "../domain/supplier";
+import { formatTonnes, supplierRauUsage, worstRauStatus, type RauStatus, type SupplierRauUsage } from "../domain/rau";
+import { hasRau, matchesSupplier, rauMissingOwner, rauMissingPower, type Supplier } from "../domain/supplier";
 import { useTickets } from "./intake-store";
-import { RauBadge, RauStatusBadge } from "./rau";
+import { RauBadge, RauDataBadge, RauStatusBadge } from "./rau";
 import { useSuppliers } from "./suppliers-store";
 import styles from "./intake.module.css";
 
@@ -179,13 +179,24 @@ export function SuppliersList() {
   );
 }
 
+/** Marca del proveedor: el límite si está cerca o superado (si no, cuántos RAU tiene) y, junto, la falta de dueño o de poder. */
+function SupplierRauBadge({ supplier, status }: { supplier: Supplier; status?: RauStatus }) {
+  const incomplete = supplier.raus.find(rauMissingOwner) ?? supplier.raus.find(rauMissingPower);
+  return (
+    <span className={styles.badges}>
+      {status === "exceeded" || status === "near" ? <RauStatusBadge status={status} /> : <RauBadge supplier={supplier} />}
+      {incomplete && <RauDataBadge rau={incomplete} />}
+    </span>
+  );
+}
+
 function RauCell({ supplier, usage }: { supplier: Supplier; usage?: SupplierRauUsage }) {
-  if (!usage) return <RauBadge supplier={supplier} />;
+  if (!usage) return <SupplierRauBadge supplier={supplier} />;
   const status = worstRauStatus(usage);
   const total = usage.total;
   return (
     <CellStack
-      primary={status === "exceeded" || status === "near" ? <RauStatusBadge status={status} /> : <RauBadge supplier={supplier} />}
+      primary={<SupplierRauBadge supplier={supplier} status={status} />}
       secondary={total.limitGrams === null ? supplier.raus.map((rau) => rau.number).join(", ") : `${formatTonnes(total.usedGrams)} de ${formatTonnes(total.limitGrams)}`}
     />
   );
