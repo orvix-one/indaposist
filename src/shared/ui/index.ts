@@ -1,4 +1,5 @@
 export { AttachmentLink, AttachmentSlot, type Attachment } from "./attachment";
+export { BrandIsotype, BrandWordmark } from "./brand";
 export { Button, ButtonGroup, buttonClass } from "./button";
 export type { ButtonSize, ButtonVariant } from "./button";
 export { Card, CardBody, CardFooter, CardHeader, Stat, StatGrid } from "./card";

@@ -22,15 +22,22 @@
 
 .sidebar {
   position: sticky;
+  isolation: isolate;
   top: 0;
   display: flex;
   flex-direction: column;
   height: 100dvh;
   background: var(--sidebar-bg);
   color: var(--sidebar-fg);
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgb(233 231 223 / 0.15) transparent;
+  scrollbar-color: rgb(226 220 205 / 0.15) transparent;
+}
+
+.sidebar > :not(.watermark, .drawerClose) {
+  position: relative;
+  z-index: 1;
 }
 
 .brand {
@@ -40,37 +47,38 @@
   height: var(--topbar-height);
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--sidebar-border);
+  color: var(--sidebar-fg-strong);
   flex: none;
 }
 
+.brand:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring-inverse);
+}
+
 .brandMark {
-  display: grid;
-  place-items: center;
-  width: 26px;
+  flex: none;
+  width: auto;
   height: 26px;
-  border-radius: var(--radius-sm);
-  background: var(--stone-150);
-  color: var(--forest-800);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  color: var(--sidebar-brand);
 }
 
-.brandText {
-  display: grid;
-  line-height: 1.2;
+.brandWordmark {
+  width: auto;
+  height: 15px;
 }
 
-.brandName {
-  color: var(--sidebar-fg-strong);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-}
-
-.brandSub {
-  color: var(--sidebar-muted);
-  font-size: var(--text-2xs);
+/* Marca de agua del manual: el isotipo apenas visible al pie de la navegación. */
+.watermark {
+  position: absolute;
+  right: -48px;
+  bottom: 64px;
+  z-index: 0;
+  width: 200px;
+  height: auto;
+  color: var(--sand-300);
+  opacity: 0.045;
+  pointer-events: none;
 }
 
 .context {
@@ -82,7 +90,7 @@
   padding: 8px 10px;
   border: 1px solid var(--sidebar-border);
   border-radius: var(--radius-md);
-  background: rgb(233 231 223 / 0.03);
+  background: rgb(226 220 205 / 0.03);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -99,7 +107,7 @@
 
 .context:focus-within {
   outline: none;
-  box-shadow: 0 0 0 2px var(--gold-300);
+  box-shadow: var(--focus-ring-inverse);
 }
 
 .contextSelect {
@@ -187,7 +195,7 @@
 
 .navItem:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--gold-300);
+  box-shadow: var(--focus-ring-inverse);
 }
 
 .navItem[aria-current="page"] {
@@ -204,7 +212,7 @@
   left: -12px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--gold-300);
+  background: var(--sidebar-accent);
 }
 
 .navItem svg {
@@ -222,7 +230,7 @@
   margin-left: auto;
   padding: 1px 6px;
   border-radius: var(--radius-full);
-  background: rgb(233 231 223 / 0.08);
+  background: rgb(226 220 205 / 0.08);
   color: var(--sidebar-fg);
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
@@ -231,13 +239,13 @@
 .navItemDisabled,
 .navItemDisabled:hover {
   background: none;
-  color: rgb(233 231 223 / 0.36);
+  color: rgb(226 220 205 / 0.36);
   cursor: default;
 }
 
 .navSoon {
   margin-left: auto;
-  color: rgb(233 231 223 / 0.3);
+  color: rgb(226 220 205 / 0.3);
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -245,7 +253,7 @@
 }
 
 .navCountAlert {
-  background: var(--gold-300);
+  background: var(--sidebar-accent);
   color: var(--forest-900);
   font-weight: 600;
 }
@@ -337,14 +345,17 @@
 }
 
 .pageTitle {
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  letter-spacing: -0.022em;
-  line-height: 1.2;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .pageDescription {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
   max-width: 640px;
   color: var(--color-text-secondary);
   font-size: var(--text-md);
@@ -383,8 +394,39 @@
   color: var(--color-text-secondary);
 }
 
-.mobileBrand {
+.mobileBrand,
+.navToggle,
+.drawerClose,
+.drawerBackdrop {
   display: none;
+}
+
+.navToggle,
+.drawerClose {
+  place-items: center;
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.navToggle {
+  margin-left: calc(var(--space-2) * -1);
+  color: var(--color-text);
+}
+
+.navToggle:hover {
+  background: var(--color-hover);
+}
+
+.navToggle svg,
+.drawerClose svg {
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 960px) {
@@ -392,18 +434,75 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* La barra lateral pasa a ser un panel que se abre desde el botón de menú. */
   .sidebar {
-    display: none;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(300px, 86vw);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--duration) var(--ease),
+      visibility 0s linear var(--duration);
+  }
+
+  .sidebar[data-open] {
+    visibility: visible;
+    transform: none;
+    box-shadow: var(--shadow-lg);
+    transition: transform 220ms var(--ease);
+  }
+
+  .drawerBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgb(10 31 24 / 0.42);
+  }
+
+  .navToggle {
+    display: grid;
+  }
+
+  .drawerClose {
+    display: grid;
+    position: absolute;
+    top: 9px;
+    right: var(--space-2);
+    color: var(--sidebar-fg);
+  }
+
+  .drawerClose:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-fg-strong);
+  }
+
+  .drawerClose:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring-inverse);
+  }
+
+  .topbarStart {
+    overflow: hidden;
   }
 
   .mobileBrand {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: 0.14em;
+    color: var(--color-primary);
+  }
+
+  .mobileBrandMark {
+    width: auto;
+    height: 24px;
+  }
+
+  .mobileBrandWordmark {
+    width: auto;
+    height: 13px;
   }
 
   .topbar {
@@ -413,4 +512,12 @@
   .content {
     padding: var(--space-5) var(--space-4) var(--space-10);
   }
+}
+
+/* Un código dentro del título (p. ej. «Boleta BL-2026-04820») conserva la voz del título. */
+.pageTitle [data-mono] {
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums tabular-nums;
 }

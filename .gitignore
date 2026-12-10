@@ -17,3 +17,6 @@
 /local/
 /supabase/.branches/
 /supabase/.temp/
+
+# Identidad visual de INDAPO (originales del Branding Kit; el sistema usa los trazos de src/shared/ui/brand.tsx)
+/Indapo - Identidad Visual/

@@ -28,6 +28,8 @@ import {
   Alert,
   AppShell,
   Badge,
+  BrandIsotype,
+  BrandWordmark,
   BulkAction,
   BulkActionBar,
   Button,
@@ -126,13 +128,18 @@ const palette = [
     tokens: ["50", "100", "200", "300", "400", "500", "600", "700"].map((step) => `--olive-${step}`),
   },
   {
+    name: "Sand",
+    hint: "Arena del manual: marca sobre bosque, selección",
+    tokens: ["50", "100", "200", "300", "400", "500", "600", "700"].map((step) => `--sand-${step}`),
+  },
+  {
     name: "Stone",
     hint: "Superficies, bordes, texto",
     tokens: ["0", "25", "50", "100", "150", "200", "300", "400", "500", "600", "700", "900"].map((step) => `--stone-${step}`),
   },
   {
     name: "Gold",
-    hint: "Destacados, advertencias",
+    hint: "Advertencias",
     tokens: ["50", "100", "200", "300", "500", "700"].map((step) => `--gold-${step}`),
   },
   {
@@ -143,7 +150,7 @@ const palette = [
 ];
 
 const typeScale = [
-  { token: "--text-2xl", meta: "24 / 600 · Títulos de página", sample: "Liquidación de compras", weight: 600 },
+  { token: "--text-3xl", meta: "30 / 400 · Títulos de página (Libre Baskerville)", sample: "Liquidación de compras", weight: 400, display: true },
   { token: "--text-lg", meta: "16 / 600 · Secciones", sample: "Condiciones comerciales", weight: 600 },
   { token: "--text-md", meta: "14 / 400 · Cuerpo", sample: "La boleta queda sujeta a revisión antes de liquidarse.", weight: 400 },
   { token: "--text-sm", meta: "13 / 400 · Tablas y controles", sample: "Agropecuaria San Julián · Acopio Norte", weight: 400 },
@@ -608,11 +615,28 @@ export default function DesignSystemPage() {
           </div>
         </Block>
 
-        <Block overline="Fundamentos" title="Color" description="Derivado de la web de INDAPO: verde bosque, oliva, papel y dorados de grano.">
+        <Block overline="Fundamentos" title="Marca" description="Trazos del archivo editable del Branding Kit. Bosque sobre claro; arena u hueso sobre bosque. El isotipo va solo donde falta espacio.">
+          <Card>
+            <CardBody className={styles.brandRow}>
+              <span className={styles.brandTile}>
+                <BrandIsotype title="Isotipo de INDAPO" />
+              </span>
+              <span className={styles.brandTile}>
+                <BrandWordmark tagline title="INDAPO, Transformamos origen en valor" />
+              </span>
+              <span className={styles.brandTile} data-inverse="">
+                <BrandIsotype aria-hidden />
+                <BrandWordmark aria-hidden />
+              </span>
+            </CardBody>
+          </Card>
+        </Block>
+
+        <Block overline="Fundamentos" title="Color" description="Paleta del Branding Kit: bosque #0F2D23, oliva #667245 y arena #C9C1A9, con neutros y colores de estado.">
           <Swatches />
         </Block>
 
-        <Block overline="Fundamentos" title="Tipografía" description="Geist para interfaz y Geist Mono para identificadores. Cifras siempre tabulares.">
+        <Block overline="Fundamentos" title="Tipografía" description="Libre Baskerville (en lugar de ITC New Baskerville) para títulos, Montserrat para la interfaz y Geist Mono para identificadores. Cifras siempre tabulares.">
           <Card>
             <CardBody className={styles.typeScale}>
               {typeScale.map((item) => (
@@ -622,7 +646,14 @@ export default function DesignSystemPage() {
                     <br />
                     {item.meta}
                   </span>
-                  <span style={{ fontSize: `var(${item.token})`, fontWeight: item.weight, letterSpacing: item.weight === 600 ? "-0.015em" : undefined }}>
+                  <span
+                    style={{
+                      fontFamily: "display" in item ? "var(--font-display)" : undefined,
+                      fontSize: `var(${item.token})`,
+                      fontWeight: item.weight,
+                      letterSpacing: item.weight === 600 ? "-0.015em" : undefined,
+                    }}
+                  >
                     {item.sample}
                   </span>
                 </div>
