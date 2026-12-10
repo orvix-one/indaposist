@@ -24,7 +24,7 @@ export function TestModeButton() {
   return (
     <>
       <Button size="sm" variant="ghost" leadingIcon={<FlaskConical aria-hidden />} onClick={() => setOpen(true)}>
-        Modo prueba · datos en este navegador
+        Modo prueba<span className="wide-only"> · datos en este navegador</span>
       </Button>
       {otherTabs > 0 && (
         <span title="Cada pestaña guarda su copia y la última que guarda gana: trabaja en una sola para no perder cambios.">

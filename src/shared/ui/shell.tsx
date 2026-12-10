@@ -1,18 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BrandIsotype, BrandWordmark } from "./brand";
 import { cx } from "./cx";
+import { NavDrawerProvider, NavToggle, SidebarFrame } from "./nav-drawer";
 import { Avatar } from "./primitives";
 import styles from "./shell.module.css";
 
 export function AppShell({ sidebar, topbar, children }: { sidebar: ReactNode; topbar: ReactNode; children: ReactNode }) {
   return (
-    <div className={styles.shell}>
-      {sidebar}
-      <div className={styles.main}>
-        {topbar}
-        <main className={styles.content}>{children}</main>
+    <NavDrawerProvider>
+      <div className={styles.shell}>
+        {sidebar}
+        <div className={styles.main}>
+          {topbar}
+          <main className={styles.content}>{children}</main>
+        </div>
       </div>
-    </div>
+    </NavDrawerProvider>
   );
 }
 
@@ -26,26 +30,16 @@ export function Sidebar({
   children: ReactNode;
 }) {
   return (
-    <aside className={styles.sidebar} aria-label="Navegación principal">
-      <div className={styles.brand}>
-        <BrandMark />
-        <span className={styles.brandText}>
-          <span className={styles.brandName}>INDAPO</span>
-          <span className={styles.brandSub}>Sistema interno</span>
-        </span>
-      </div>
+    <SidebarFrame>
+      <Link href="/" className={styles.brand} aria-label="INDAPO, ir al inicio">
+        <BrandIsotype className={styles.brandMark} aria-hidden />
+        <BrandWordmark className={styles.brandWordmark} aria-hidden />
+      </Link>
       {context}
       <nav className={styles.nav}>{children}</nav>
       {footer && <div className={styles.sidebarFooter}>{footer}</div>}
-    </aside>
-  );
-}
-
-function BrandMark() {
-  return (
-    <span className={styles.brandMark} aria-hidden>
-      I
-    </span>
+      <BrandIsotype className={styles.watermark} aria-hidden />
+    </SidebarFrame>
   );
 }
 
@@ -119,10 +113,11 @@ export function Topbar({ start, end }: { start?: ReactNode; end?: ReactNode }) {
   return (
     <header className={styles.topbar}>
       <div className={styles.topbarStart}>
-        <span className={styles.mobileBrand}>
-          <BrandMark />
-          INDAPO
-        </span>
+        <NavToggle />
+        <Link href="/" className={styles.mobileBrand} aria-label="INDAPO, ir al inicio">
+          <BrandIsotype className={styles.mobileBrandMark} aria-hidden />
+          <BrandWordmark className={styles.mobileBrandWordmark} aria-hidden />
+        </Link>
         {start}
       </div>
       {end && <div className={styles.topbarEnd}>{end}</div>}

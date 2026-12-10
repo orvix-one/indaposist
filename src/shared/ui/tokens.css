@@ -1,4 +1,9 @@
-/* Design tokens de INDAPO: paleta derivada de la web pública (forest, olive, paper, sand, dorados) y tokens semánticos para la herramienta interna. */
+/*
+ * Design tokens de INDAPO. La paleta sigue el Branding Kit de identidad visual: bosque #0F2D23 (forest-800),
+ * oliva #667245 (olive-500) y arena #C9C1A9 (sand-300). Stone, gold y red sostienen superficies y estados.
+ * Tipografía: Libre Baskerville sustituye a ITC New Baskerville (principal del manual) en títulos; Montserrat
+ * (secundaria del manual) lleva la interfaz.
+ */
 
 :root {
   --forest-50: #eef3ef;
@@ -20,6 +25,15 @@
   --olive-500: #667245;
   --olive-600: #535d38;
   --olive-700: #3f472a;
+
+  --sand-50: #f8f6f1;
+  --sand-100: #f0ece3;
+  --sand-200: #e2dccd;
+  --sand-300: #c9c1a9;
+  --sand-400: #b1a788;
+  --sand-500: #93896a;
+  --sand-600: #756c51;
+  --sand-700: #58513d;
 
   --stone-0: #ffffff;
   --stone-25: #fbfbf8;
@@ -75,7 +89,7 @@
   --color-accent: var(--olive-500);
   --color-accent-subtle: var(--olive-100);
   --color-accent-border: var(--olive-300);
-  --color-highlight: var(--gold-300);
+  --color-highlight: var(--sand-300);
 
   --color-success-fg: #2e6a3e;
   --color-success-bg: #ebf3e8;
@@ -95,14 +109,17 @@
   --color-info-solid: #3b6e80;
 
   --sidebar-bg: var(--forest-800);
-  --sidebar-fg: rgb(233 231 223 / 0.68);
-  --sidebar-fg-strong: var(--stone-50);
-  --sidebar-muted: rgb(233 231 223 / 0.4);
-  --sidebar-hover: rgb(233 231 223 / 0.06);
-  --sidebar-active: rgb(233 231 223 / 0.1);
-  --sidebar-border: rgb(233 231 223 / 0.09);
+  --sidebar-fg: rgb(226 220 205 / 0.72);
+  --sidebar-fg-strong: var(--sand-50);
+  --sidebar-muted: rgb(201 193 169 / 0.5);
+  --sidebar-hover: rgb(226 220 205 / 0.06);
+  --sidebar-active: rgb(226 220 205 / 0.1);
+  --sidebar-border: rgb(226 220 205 / 0.09);
+  --sidebar-brand: var(--sand-300);
+  --sidebar-accent: var(--sand-300);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-baskerville), "Baskerville", "Libre Baskerville", Georgia, serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-2xs: 0.6875rem;
@@ -141,6 +158,7 @@
   --shadow-md: 0 4px 12px -2px rgb(15 45 35 / 0.08), 0 2px 4px -2px rgb(15 45 35 / 0.05);
   --shadow-lg: 0 16px 32px -8px rgb(15 45 35 / 0.14), 0 4px 8px -4px rgb(15 45 35 / 0.06);
   --focus-ring: 0 0 0 1px var(--olive-500), 0 0 0 4px rgb(102 114 69 / 0.22);
+  --focus-ring-inverse: 0 0 0 2px var(--sand-300);
   --focus-ring-danger: 0 0 0 1px var(--red-600), 0 0 0 4px rgb(148 47 35 / 0.16);
 
   --ease: cubic-bezier(0.2, 0, 0, 1);

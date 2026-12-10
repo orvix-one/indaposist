@@ -7,7 +7,7 @@ import { businessUnitIdFor, campaignLabel, useCatalogs } from "@/modules/catalog
 import { QUALITY_KEYS, formatBusinessDate, formatKg, formatRauHectares, rauHectaresCenti, parseDecimal, qualityLabels, useSuppliers, useTickets } from "@/modules/intake";
 import { isEstimated, obligationStatusMeta, paymentMethodLabels, usePayments } from "@/modules/purchasing";
 import { CURRENCIES, formatMoney, formatRate } from "@/shared/money";
-import { Button, Card, EmptyState, Field, Input, Select, buttonClass } from "@/shared/ui";
+import { BrandWordmark, Button, Card, EmptyState, Field, Input, Select, buttonClass } from "@/shared/ui";
 import { filterHistory, summarizeHistory, type HistoryFilter, type HistoryTicket } from "../domain/history";
 import styles from "./reports.module.css";
 
@@ -131,7 +131,7 @@ export function SupplierReport({ supplierId }: { supplierId: string }) {
       <article className={styles.sheet} aria-label={`Historial de ${supplier.name}`}>
         <header className={styles.sheetHeader}>
           <div>
-            <p className={styles.brand}>INDAPO</p>
+            <BrandWordmark className={styles.brand} />
             <h1 className={styles.title}>Historial de boletas y pagos</h1>
             <p className={styles.period}>{period}</p>
           </div>

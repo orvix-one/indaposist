@@ -47,7 +47,11 @@ export function Separator({ orientation = "horizontal" }: { orientation?: "horiz
 }
 
 export function Mono({ children }: { children: ReactNode }) {
-  return <span className={styles.mono}>{children}</span>;
+  return (
+    <span className={styles.mono} data-mono="">
+      {children}
+    </span>
+  );
 }
 
 export function Spinner({ label = "Cargando" }: { label?: string }) {
